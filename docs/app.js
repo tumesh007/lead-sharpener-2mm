@@ -13,10 +13,21 @@ const FACE_BOUNDS = {
   side:  { u: BODY_X - 2 * CORNER_R - 1.6, v: BODY_H - 4.0, label: 'Side (-Y, 11×28 mm)' },
 };
 
-const MIN_SCREW_WALL_BLANK = {
-  double: 2.563, // blade_edge_drop = 0.355 mm
-  single: 2.868, // blade_edge_drop = 0.05 mm
-};
+const CONE_HALF_ANGLE_RAD = (10.0 * Math.PI) / 180.0;
+const BLADE_ACTUAL_T = 0.60;
+
+function computeEdgeDrop(bevel, bite) {
+  return bite + (bevel === 'double' ? (BLADE_ACTUAL_T / 2) / Math.cos(CONE_HALF_ANGLE_RAD) : 0);
+}
+
+// Minimum solid wall behind the tilted M2 screw pilot end cap (X = -9.0, no label)
+function computeBlankMinScrewWall(bevel, bite) {
+  const drop = computeEdgeDrop(bevel, bite);
+  const x0 = 2.15 / 2 - drop;
+  const pxCenter = x0 - 5.2 * Math.cos(CONE_HALF_ANGLE_RAD) - (11.25 - 0.3) * Math.sin(CONE_HALF_ANGLE_RAD);
+  const pxMin = pxCenter - (1.55 / 2) * Math.sin(CONE_HALF_ANGLE_RAD);
+  return BODY_X / 2 + pxMin;
+}
 
 const FONT_DEFS = {
   sans:   { file: './fonts/LiberationSans-Bold.ttf',       scad: 'Liberation Sans:style=Bold' },
@@ -27,6 +38,7 @@ const FONT_DEFS = {
 const state = {
   text: 'Shivansh',
   bevel: 'double',
+  bite: '0.10',
   style: 'engrave',
   face: 'spine',
   orientation: 'vertical_up',
@@ -50,6 +62,7 @@ const el = {
   canvas: document.getElementById('viewport'),
   text: document.getElementById('labelText'),
   resetBtn: document.getElementById('resetBtn'),
+  dropVal: document.getElementById('dropVal'),
   fontSelect: document.getElementById('fontSelect'),
   autoFit: document.getElementById('autoFit'),
   sizeRange: document.getElementById('sizeRange'),
@@ -388,22 +401,45 @@ async function ensureFont(key) {
   return font;
 }
 
+function baseKey(bevel, biteStr) {
+  return `${bevel}_bite${biteStr.replace('.', '')}`;
+}
+
+async function ensureBaseManifold(bevel, biteStr) {
+  const key = baseKey(bevel, biteStr);
+  if (baseManifolds[key]) return baseManifolds[key];
+  const url = `./models/base_${key}.stl`;
+  const buf = await fetch(url).then((r) => {
+    if (!r.ok) throw new Error(`Failed to load ${url}`);
+    return r.arrayBuffer();
+  });
+  const m = parseBinaryStlToManifold(buf);
+  baseManifolds[key] = m;
+  return m;
+}
+
 function updateWallReadout() {
-  const baseWall = MIN_SCREW_WALL_BLANK[state.bevel];
+  const biteNum = parseFloat(state.bite);
+  const drop = computeEdgeDrop(state.bevel, biteNum);
+  el.dropVal.textContent = `drop: ${drop.toFixed(3)} mm`;
+  const baseWall = computeBlankMinScrewWall(state.bevel, biteNum);
   const usesSpine = state.face === 'spine' || state.face === 'both';
   const textActive = state.text.trim().length > 0;
   const spineCut = textActive && usesSpine && state.style === 'engrave' ? state.depth : 0;
   const minWall = baseWall - spineCut;
-  const warn = minWall < 1.8;
+  const warn = baseWall < 2.50 || minWall < 1.85;
   el.wallStatus.className = `status-box ${warn ? 'warn' : 'ok'}`;
-  el.wallStatus.innerHTML = `Min screw wall: <strong>${minWall.toFixed(2)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (unreduced)'}`;
+  el.wallStatus.innerHTML = `Min screw wall: <strong>${minWall.toFixed(2)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (blank)'}`;
 }
 
 async function rebuild() {
-  if (!wasm || !baseManifolds[state.bevel]) return;
+  if (!wasm) return;
 
   const cleanText = state.text.trim();
-  const font = await ensureFont(state.fontKey);
+  const [font, base] = await Promise.all([
+    ensureFont(state.fontKey),
+    ensureBaseManifold(state.bevel, state.bite),
+  ]);
 
   if (state.autoFit && cleanText.length > 0) {
     state.size = computeFittedSize(font, cleanText);
@@ -422,7 +458,6 @@ async function rebuild() {
   let nextManifold = null;
 
   try {
-    const base = baseManifolds[state.bevel];
     if (cleanText.length === 0) {
       nextManifold = base;
     } else {
@@ -462,7 +497,7 @@ async function rebuild() {
 
     const oldManifold = currentManifold;
     currentManifold = nextManifold;
-    if (oldManifold && oldManifold !== baseManifolds.double && oldManifold !== baseManifolds.single) {
+    if (oldManifold && !Object.values(baseManifolds).includes(oldManifold)) {
       oldManifold.delete();
     }
 
@@ -484,12 +519,13 @@ async function rebuild() {
     el.meshStatus.innerHTML = `<strong>Watertight</strong> · ${currentTriCount.toLocaleString()} tris · ${currentVolume.toFixed(0)} mm³ · ${dt} ms`;
     el.downloadStlBtn.disabled = false;
 
+    const blankWall = computeBlankMinScrewWall(state.bevel, parseFloat(state.bite));
     if (fitWarn) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = fitWarn;
-    } else if (state.bevel === 'double' && state.face !== 'side' && state.style === 'engrave' && state.depth > 0.75) {
+    } else if (blankWall < 2.50 || (state.face !== 'side' && state.style === 'engrave' && blankWall - state.depth < 1.85)) {
       el.fitNote.className = 'note warn';
-      el.fitNote.textContent = `Deep engraving leaves ${(MIN_SCREW_WALL_BLANK.double - state.depth).toFixed(2)} mm behind the M2 screw pilot. Keep depth ≤ 0.7 mm or switch to Side (-Y) / Raised.`;
+      el.fitNote.textContent = `Thin rear wall behind M2 screw pilot: ${blankWall.toFixed(2)} mm blank / ${(blankWall - (state.face !== 'side' && state.style === 'engrave' ? state.depth : 0)).toFixed(2)} mm with text. Prefer bite ≤ 0.10 mm, Side (-Y), or Raised.`;
     } else {
       el.fitNote.className = 'note';
       el.fitNote.textContent = 'Runs 100% locally in your browser with Manifold-3D WASM — no uploads, no backend.';
@@ -523,6 +559,7 @@ function wireSegmented(id, key) {
 }
 
 wireSegmented('bevelSeg', 'bevel');
+wireSegmented('biteSeg', 'bite');
 wireSegmented('styleSeg', 'style');
 wireSegmented('faceSeg', 'face');
 wireSegmented('orientSeg', 'orientation');
@@ -589,19 +626,19 @@ function triggerDownload(blob, filename) {
 el.downloadStlBtn.addEventListener('click', () => {
   if (!currentManifold) return;
   const buf = manifoldToBinaryStl(currentManifold);
-  const name = `lead_sharpener_2mm_${slugify(state.text)}_${state.bevel}_bevel_${state.style}.stl`;
+  const name = `lead_sharpener_2mm_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${state.style}.stl`;
   triggerDownload(new Blob([buf], { type: 'application/octet-stream' }), name);
 });
 
 el.downloadScadBtn.addEventListener('click', async () => {
-  const drop = state.bevel === 'double' ? '0.355' : '0.05';
   const escText = state.text.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const fontScad = FONT_DEFS[state.fontKey].scad;
   const resp = await fetch('./lead_sharpener_v2_vertical.scad');
   let scad = await resp.text();
   const scadSize = state.size / 1.36; // Convert OpenType em-size to OpenSCAD text() size
   scad = scad
-    .replace(/blade_edge_drop\s*=\s*[0-9.]+;/, `blade_edge_drop  = ${drop};`)
+    .replace(/bevel\s*=\s*"[^"]*";/, `bevel           = "${state.bevel}";`)
+    .replace(/bite\s*=\s*[0-9.]+;/, `bite            = ${state.bite};`)
     .replace(/label_text\s*=\s*"[^"]*";/, `label_text        = "${escText}";`)
     .replace(/label_font\s*=\s*"[^"]*";/, `label_font        = "${fontScad}";`)
     .replace(/label_size\s*=\s*[0-9.]+;/, `label_size        = ${scadSize.toFixed(2)};`)
@@ -617,20 +654,10 @@ async function init() {
     wasm = await Module({ locateFile: () => './vendor/manifold.wasm' });
     wasm.setup();
 
-    const [dblBuf, sglBuf] = await Promise.all([
-      fetch('./models/base_double_bevel.stl').then((r) => {
-        if (!r.ok) throw new Error('Failed to load base_double_bevel.stl');
-        return r.arrayBuffer();
-      }),
-      fetch('./models/base_single_bevel.stl').then((r) => {
-        if (!r.ok) throw new Error('Failed to load base_single_bevel.stl');
-        return r.arrayBuffer();
-      }),
+    await Promise.all([
+      ensureBaseManifold(state.bevel, state.bite),
       ensureFont('sans'),
     ]);
-
-    baseManifolds.double = parseBinaryStlToManifold(dblBuf);
-    baseManifolds.single = parseBinaryStlToManifold(sglBuf);
 
     await rebuild();
   } catch (err) {

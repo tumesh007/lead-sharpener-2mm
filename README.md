@@ -1,39 +1,45 @@
-# 2.0 mm Mechanical Pencil Lead Sharpener (Vertical-Print Precision v2.1)
+# 2.0 mm Mechanical Pencil Lead Sharpener (Vertical-Print Precision v2.2)
 
-Parametric OpenSCAD design + **browser-based STL name customizer** custom-fitted to a harvested wedge-sharpener blade (`23.1 × 6.2 × 0.6 mm`, `2.7 mm` off-center hole) and an `M2 × 6.6 mm` screw (`1.4 mm` head, `5.2 mm` threaded shank).
+Parametric OpenSCAD design + **browser-based STL name customizer** custom-fitted to a harvested wedge-sharpener blade (`23.1 × 6.2 × 0.6 mm`, `2.7 mm` off-center hole) and an `M2 × 6.6 mm` screw (`1.4 mm` head, `5.2 mm` shank).
 
 ## Live Name Customizer (GitHub Pages)
-Customize the engraved or raised name directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
+Customize the engraved or raised name, bevel type, and radial bite directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
 
 **https://tumesh007.github.io/lead-sharpener-2mm/**
 
 Supports:
 - Any custom name (default: **`Shivansh`**)
-- **Double-bevel** (`0.355 mm` drop) & **Single-bevel** (`0.05 mm` drop)
+- **`bevel`**: **Double-Bevel** (facets on both faces) or **Single-Bevel** (facet on one face; mount flat face on seat)
+- **`bite`**: **`0.05` / `0.10` (default) / `0.15` mm** radial cut depth per turn, with exact formula-derived `blade_edge_drop`
 - **Engraved (debossed)** or **Raised (embossed)**
 - Placement on **Back Spine (`-X`, 13×28 mm)**, **Flat Side (`-Y`, 11×28 mm)**, or **Both**
 - **Vertical ↑**, **Vertical ↓**, or **Horizontal →** orientation
 - **Liberation Sans Bold**, **Liberation Sans Narrow Bold**, and **Liberation Mono Bold**
 - Auto-fit sizing and live minimum screw-wall thickness readout
 
-## Pre-rendered STL Variants (`Shivansh` Engraved on `-X` Spine)
-- `stl/lead_sharpener_2mm_double_bevel.stl` — Symmetric double-bevel blade (`blade_edge_drop = 0.355 mm`, `0.05 mm` bite perpendicular to the `10°` cone wall).
-- `stl/lead_sharpener_2mm_single_bevel.stl` — Chisel-ground / single-bevel blade (`blade_edge_drop = 0.05 mm`, flat back against plastic seat).
+## Pre-rendered STL Variants (`Shivansh` Engraved on `-X` Spine, `bite = 0.10 mm`)
+- `stl/lead_sharpener_2mm_double_bevel.stl` — `bevel="double"`, `bite=0.10` (`blade_edge_drop = 0.405 mm`).
+- `stl/lead_sharpener_2mm_single_bevel.stl` — `bevel="single"`, `bite=0.10` (`blade_edge_drop = 0.100 mm`).
 
-## What Changed in v2.1
-- **Open-top blade access cutout:** Eliminated the unsupported `62 mm²` `80°`-overhang ceiling at `Z = 27.03–28.00 mm`.
-- **Corrected double-bevel offset:** Changed default `blade_edge_drop` from `0.30 mm` (which landed `+0.005 mm` *outside* the cone wall) to `0.355 mm` (`~0.05 mm` bite matching single-bevel).
-- **Customizable label parameters:** Added `label_text` (default `"Shivansh"`), `label_style`, `label_face`, `label_orientation`, `label_size`, `label_depth`, and `label_font`.
-- **Flatpak OpenSCAD fallback:** `render.sh` now supports both native APT `openscad` and Flatpak `org.openscad.OpenSCAD`.
+## What Changed in v2.2
+- **Explicit bevel & bite formula:** Replaced magic-number `blade_edge_drop` with `bevel`, `bite`, `blade_actual_t = 0.60`, `blade_edge_drop = bite + (bevel == "double" ? (blade_actual_t / 2) / cos(cone_half_angle) : 0)`, and an `assert()` guard rejecting invalid `bevel` values. Declared after `cone_half_angle` so OpenSCAD 2021.01 evaluates cleanly with `--hardwarnings`.
+- **Restored `+Y` blunt-edge retaining wall:** Trimmed the open-top access cutout from `blade_w + shaving_slot_w + 5` to `blade_w + shaving_slot_w` (leaves a `3.6 mm` solid wall at `y >= 6.4 mm`; check `6.2 mm` blade fit in the `6.4 mm` slot for FDM shrinkage).
+- **Flagged untested screw pilot:** Marked `screw_pilot_d = 1.55` as untested (assumes M2 self-tapping screw).
+- **Web customizer updated:** Exposes `bite` (`0.05` / `0.10` / `0.15 mm`), loads all 6 OpenSCAD-rendered base STLs (`docs/models/base_<bevel>_bite<xxx>.stl`), and flags `double` + `bite=0.15` (`2.46 mm` blank / `1.86 mm` engraved rear wall).
+- **Strict `render.sh`:** Added `--hardwarnings` to fail on any OpenSCAD warning or `undef`.
+
+## Known Limitations (Unchanged in v2.2)
+- Blade length (`23.1 mm`) exceeds the cone (`4.68 mm`) and crosses the `0.9 mm` dust-exit channel past `z ≈ 6.98 mm` (reaching the axis near `z ≈ 7.55–8.11 mm`), leaving no hard depth stop.
+- `screw_pilot_d = 1.55 mm` is untested on real hardware.
 
 ## Local Rendering
 ```bash
 chmod +x render.sh
 ./render.sh
 ```
-Override label parameters via environment variables:
+Override parameters via environment variables:
 ```bash
-LABEL_TEXT="Shivansh" LABEL_STYLE="emboss" LABEL_FACE="side" ./render.sh
+BITE="0.10" LABEL_TEXT="Shivansh" LABEL_STYLE="emboss" LABEL_FACE="side" ./render.sh
 ```
 
 ## Recommended Print Settings (Bambu Lab A1 Mini / 0.4 mm Nozzle)
@@ -43,8 +49,6 @@ LABEL_TEXT="Shivansh" LABEL_STYLE="emboss" LABEL_FACE="side" ./render.sh
 - **Infill:** `25%` Gyroid
 - **Supports:** None
 - **Material:** PETG or PLA+
-
-> Note: On the double-bevel variant, `0.6 mm` engraving on the `-X` spine leaves `~1.96 mm` (`~5` perimeters) solid wall behind the M2 screw pilot cylinder. Use the `-Y` side (`7.5 mm` solid wall) or raised style for deeper relief.
 
 ## Bundled Third-Party Components
 - `docs/vendor/manifold.js` & `manifold.wasm` (`manifold-3d` 3.0.1, Apache-2.0)

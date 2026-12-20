@@ -18,7 +18,7 @@
     <header>
       <div class="brand">
         <h1>2.0 mm Lead Sharpener Customizer</h1>
-        <span class="badge">v2.1 · Watertight STL</span>
+        <span class="badge">v2.2 · Watertight STL</span>
       </div>
       <div class="header-links">
         <a href="https://github.com/tumesh007/lead-sharpener-2mm" target="_blank" rel="noopener">GitHub Repo</a>
@@ -54,6 +54,18 @@
         <div class="seg" id="bevelSeg">
           <button type="button" data-val="double" class="active">Double-Bevel</button>
           <button type="button" data-val="single">Single-Bevel</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label-line">
+          <label>Radial Bite per Turn</label>
+          <span class="val" id="dropVal">drop: 0.405 mm</span>
+        </div>
+        <div class="seg three" id="biteSeg">
+          <button type="button" data-val="0.05">0.05 mm</button>
+          <button type="button" data-val="0.10" class="active">0.10 mm</button>
+          <button type="button" data-val="0.15">0.15 mm</button>
         </div>
       </div>
 
@@ -124,8 +136,13 @@
         <strong>Bambu Lab A1 Mini settings:</strong> Flat on <code>Z = 0</code> (entry funnel down),
         <code>0.08–0.12 mm</code> layers, <code>4</code> wall loops, <code>25%</code> gyroid, zero supports, PETG / PLA+.
         <br /><br />
-        <strong>v2.1 fixes:</strong> Open-top blade cutout (no floating roof overhang) and
-        <code>0.355 mm</code> double-bevel drop (<code>0.05 mm</code> bite matching single-bevel).
+        <strong>v2.2 audit updates:</strong> Explicit <code>bevel</code> + <code>bite</code> +
+        <code>blade_actual_t = 0.60 mm</code> formula, restored <code>+Y</code> blunt-edge retaining wall
+        (<code>6.4 mm</code> wide slot — check FDM shrinkage fit), and <code>screw_pilot_d = 1.55 mm</code>
+        flagged as <strong>untested</strong> for M2 self-tapping fit.
+        <br /><br />
+        <strong>Blade inspection:</strong> Facets on both faces = <em>Double</em>; facet on one face = <em>Single</em>
+        (mount flat face against seat). Wrong setting gouges or skips the lead.
       </div>
     </aside>
   </div>
