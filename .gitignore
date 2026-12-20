@@ -1,0 +1,7 @@
+# Local agent instructions (do not commit to GitHub)
+ANTIGRAVITY_PROMPT.md
+
+# OS / Editor artifacts
+.DS_Store
+*.swp
+*~
