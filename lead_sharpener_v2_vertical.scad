@@ -1,7 +1,12 @@
 // ============================================================================
-// 2.0 mm Mechanical Pencil Lead Sharpener (Vertical-Print Precision Edition v2)
+// 2.0 mm Mechanical Pencil Lead Sharpener (Vertical-Print Precision Edition v2.1)
 // Custom-fitted to: 23.1 x 6.2 x 0.6 mm blade | 2.7 mm off-center hole
 //                   M2 x 6.6 mm screw (1.4 mm head, 5.2 mm shank)
+// v2.1 fixes:
+//   - Open-top access cutout (removes unsupported 80-deg cantilevered ceiling)
+//   - Double-bevel default blade_edge_drop = 0.355 mm (0.05 mm bite perpendicular
+//     to the 10-deg cone wall; previous 0.30 mm landed +0.005 mm outside cone)
+//   - Customizable engraved/embossed name label (default: "Shivansh")
 // ============================================================================
 
 $fn = 64;
@@ -16,10 +21,10 @@ screw_pilot_d    = 1.55;  // Pilot hole for M2 screw in PETG/PLA (mm)
 screw_pilot_dep  = 5.2;   // 4.6 mm thread engagement + 0.6 mm bottom clearance
 
 // BEVEL OFFSET:
-// 0.30 = double-bevel (symmetric V-edge on 0.6 mm blade)
-// 0.05 = single-bevel / chisel-ground (flat back against seat)
+// 0.355 = double-bevel (symmetric V-edge on 0.6 mm blade, ~0.05 mm bite)
+// 0.05  = single-bevel / chisel-ground (flat back against seat, ~0.05 mm bite)
 // Can be overridden via CLI: openscad -D blade_edge_drop=0.05 ...
-blade_edge_drop  = 0.30;
+blade_edge_drop  = 0.355;
 
 // --- 2. LEAD CHANNEL & CONE PARAMETERS ---
 guide_bore_d     = 2.15;  // Straight entry bore (mm)
@@ -35,6 +40,15 @@ body_y           = 20.0;  // Width side-to-side (mm)
 body_h           = 28.0;  // Total height to house 23.3 mm blade cleanly (mm)
 corner_r         = 3.5;   // Ergonomic corner radius (mm)
 shaving_slot_w   = 2.5;   // Chip clearance slot width in front of edge (mm)
+
+// --- 4. CUSTOM NAME LABEL PARAMETERS ---
+label_text        = "Shivansh";                 // Empty string "" disables text
+label_font        = "Liberation Sans:style=Bold";
+label_size        = 4.3;                        // OpenSCAD size (~23.1 mm span for "Shivansh", ~2.5 mm margins)
+label_depth       = 0.6;                        // Engrave/emboss depth in mm
+label_style       = "engrave";                  // "engrave" or "emboss"
+label_face        = "spine";                    // "spine" (-X, 13x28 mm), "side" (-Y, 11x28 mm), "both", or "none"
+label_orientation = "vertical_up";              // "vertical_up", "vertical_down", or "horizontal"
 
 z_cone_start     = funnel_h + collar_h; // 2.3 mm from entry face
 
@@ -81,11 +95,11 @@ module blade_seat_and_slot() {
             translate([0, 0, -0.3])
                 cube([blade_t + 0.1, blade_w, blade_l]);
 
-            // B. Open access cutout on +X side for blade drop-in & screw driver access
+            // B. Open-top access cutout on +X side (zero cantilevered ceiling overhang)
             translate([blade_t, -shaving_slot_w, -0.3])
-                cube([body_x, blade_w + shaving_slot_w + 5, blade_l + 2]);
+                cube([body_x, blade_w + shaving_slot_w + 5, body_h + 5]);
 
-            // C. Off-center M2 screw pilot hole into -X solid plastic (>=2.7 mm rear wall)
+            // C. Off-center M2 screw pilot hole into -X solid plastic (>=2.56 mm rear wall)
             translate([-screw_pilot_dep, hole_from_sharp, hole_from_end - 0.3])
                 rotate([0, 90, 0])
                     cylinder(h = screw_pilot_dep + 0.5, d = screw_pilot_d);
@@ -96,11 +110,64 @@ module blade_seat_and_slot() {
         }
 }
 
+module label_2d() {
+    rot_z = (label_orientation == "vertical_up")   ? 90 :
+            (label_orientation == "vertical_down") ? -90 : 0;
+    rotate([0, 0, rot_z])
+        text(
+            label_text,
+            size = label_size,
+            font = label_font,
+            halign = "center",
+            valign = "center",
+            $fn = 32
+        );
+}
+
+module label_solid(for_cut = false) {
+    if (len(label_text) > 0 && label_face != "none" && label_depth > 0) {
+        ext_h = label_depth + 0.2;
+        z_off = for_cut ? -label_depth : -0.2;
+
+        if (label_face == "spine" || label_face == "both") {
+            translate([-body_x/2, 0, body_h/2])
+                rotate([90, 0, -90])
+                    translate([0, 0, z_off])
+                        linear_extrude(height = ext_h, convexity = 10)
+                            label_2d();
+        }
+
+        if (label_face == "side" || label_face == "both") {
+            translate([0, -body_y/2, body_h/2])
+                rotate([90, 0, 0])
+                    translate([0, 0, z_off])
+                        linear_extrude(height = ext_h, convexity = 10)
+                            label_2d();
+        }
+    }
+}
+
 // ============================================================================
 // FINAL ASSEMBLY
 // ============================================================================
-difference() {
-    body_block();
-    vertical_lead_channel();
-    blade_seat_and_slot();
+module sharpener_core() {
+    difference() {
+        body_block();
+        vertical_lead_channel();
+        blade_seat_and_slot();
+    }
+}
+
+if (len(label_text) > 0 && label_face != "none" && label_style == "emboss") {
+    union() {
+        sharpener_core();
+        label_solid(for_cut = false);
+    }
+} else if (len(label_text) > 0 && label_face != "none" && label_style == "engrave") {
+    difference() {
+        sharpener_core();
+        label_solid(for_cut = true);
+    }
+} else {
+    sharpener_core();
 }

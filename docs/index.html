@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2.0 mm Lead Sharpener Name Customizer</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>2.0 mm Lead Sharpener Customizer</h1>
+        <span class="badge">v2.1 · Watertight STL</span>
+      </div>
+      <div class="header-links">
+        <a href="https://github.com/tumesh007/lead-sharpener-2mm" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/tumesh007/lead-sharpener-2mm/releases" target="_blank" rel="noopener">Releases</a>
+      </div>
+    </header>
+
+    <main class="viewport-wrap">
+      <canvas id="viewport"></canvas>
+      <div class="cam-bar" aria-label="Camera views">
+        <button type="button" data-cam="spine">Spine (-X)</button>
+        <button type="button" data-cam="side">Side (-Y)</button>
+        <button type="button" data-cam="blade">Blade (+X)</button>
+        <button type="button" data-cam="iso">Iso</button>
+      </div>
+      <div class="status-pill">
+        <div class="status-box" id="meshStatus">Loading 3D engine &amp; font…</div>
+        <div class="status-box" id="wallStatus">Min screw wall: —</div>
+      </div>
+    </main>
+
+    <aside class="sidebar">
+      <div class="field">
+        <div class="label-line">
+          <label for="labelText">Name on Sharpener</label>
+          <button type="button" class="btn-secondary" id="resetBtn" style="width:auto;padding:2px 8px;font-size:11px;">Reset</button>
+        </div>
+        <input id="labelText" type="text" maxlength="24" value="Shivansh" placeholder="Type a name (blank = plain)" autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label>Blade Bevel Variant</label>
+        <div class="seg" id="bevelSeg">
+          <button type="button" data-val="double" class="active">Double-Bevel</button>
+          <button type="button" data-val="single">Single-Bevel</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Text Style</label>
+        <div class="seg" id="styleSeg">
+          <button type="button" data-val="engrave" class="active">Engraved</button>
+          <button type="button" data-val="emboss">Raised</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Face Placement</label>
+        <div class="seg three" id="faceSeg">
+          <button type="button" data-val="spine" class="active">Spine (-X)</button>
+          <button type="button" data-val="side">Side (-Y)</button>
+          <button type="button" data-val="both">Both</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Orientation</label>
+        <div class="seg three" id="orientSeg">
+          <button type="button" data-val="vertical_up" class="active">Vert ↑</button>
+          <button type="button" data-val="vertical_down">Vert ↓</button>
+          <button type="button" data-val="horizontal">Horiz →</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fontSelect">Font</label>
+        <select id="fontSelect">
+          <option value="sans">Liberation Sans Bold</option>
+          <option value="narrow">Liberation Sans Narrow Bold</option>
+          <option value="mono">Liberation Mono Bold</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <div class="label-line">
+          <label for="sizeRange">Font Size</label>
+          <label class="check-inline">
+            <input type="checkbox" id="autoFit" checked /> Auto-fit
+          </label>
+          <span class="val" id="sizeVal">5.2 mm</span>
+        </div>
+        <input id="sizeRange" type="range" min="1.5" max="8.0" step="0.1" value="5.2" disabled />
+      </div>
+
+      <div class="field">
+        <div class="label-line">
+          <label for="depthRange">Relief Depth</label>
+          <span class="val" id="depthVal">0.6 mm</span>
+        </div>
+        <input id="depthRange" type="range" min="0.3" max="1.0" step="0.05" value="0.6" />
+      </div>
+
+      <div class="note" id="fitNote">
+        Runs 100% locally in your browser with Manifold-3D WASM — no uploads, no backend.
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="downloadStlBtn" disabled>Download STL</button>
+        <button type="button" class="btn btn-secondary" id="downloadScadBtn">Download .scad Source</button>
+      </div>
+
+      <div class="specs">
+        <strong>Bambu Lab A1 Mini settings:</strong> Flat on <code>Z = 0</code> (entry funnel down),
+        <code>0.08–0.12 mm</code> layers, <code>4</code> wall loops, <code>25%</code> gyroid, zero supports, PETG / PLA+.
+        <br /><br />
+        <strong>v2.1 fixes:</strong> Open-top blade cutout (no floating roof overhang) and
+        <code>0.355 mm</code> double-bevel drop (<code>0.05 mm</code> bite matching single-bevel).
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
