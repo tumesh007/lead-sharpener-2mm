@@ -23,7 +23,7 @@ function computeEdgeDrop(bevel, bite) {
 // Minimum solid wall behind the tilted M2 screw pilot end cap (X = -9.0, no label)
 function computeBlankMinScrewWall(bevel, bite) {
   const drop = computeEdgeDrop(bevel, bite);
-  const x0 = 2.15 / 2 - drop;
+  const x0 = 2.35 / 2 - drop;
   const pxCenter = x0 - 5.2 * Math.cos(CONE_HALF_ANGLE_RAD) - (11.25 - 0.3) * Math.sin(CONE_HALF_ANGLE_RAD);
   const pxMin = pxCenter - (1.55 / 2) * Math.sin(CONE_HALF_ANGLE_RAD);
   return BODY_X / 2 + pxMin;
@@ -37,7 +37,7 @@ const FONT_DEFS = {
 
 const state = {
   text: 'Shivansh',
-  bevel: 'double',
+  bevel: 'single',
   bite: '0.10',
   style: 'engrave',
   face: 'spine',
@@ -232,7 +232,7 @@ function manifoldToBinaryStl(manifold) {
   const triCount = tv.length / 3;
   const buf = new ArrayBuffer(84 + triCount * 50);
   const view = new DataView(buf);
-  const header = 'lead-sharpener-2mm v2.1 customizer (watertight binary STL)';
+  const header = 'lead-sharpener-2mm v2.3 customizer (watertight binary STL)';
   for (let i = 0; i < Math.min(header.length, 80); i++) {
     view.setUint8(i, header.charCodeAt(i));
   }
