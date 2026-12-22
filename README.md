@@ -2,6 +2,19 @@
 
 Parametric OpenSCAD design + **browser-based STL name customizer** custom-fitted to a harvested wedge-sharpener blade (`23.1 × 6.2 × 0.6 mm`, `2.7 mm` off-center hole) and an `M2 × 6.6 mm` screw (`1.4 mm` head, `5.2 mm` shank).
 
+## Parallel Editions
+
+The **v2.3 Standard** and **v3.1 Micro** designs are maintained side by side. v2.3 retains the larger, label-customizable body; v3.1 is the compact spine-down edition with no name engraving.
+
+| Edition | Model envelope | Print orientation | Guide bore / exit | Name label | Test status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **v2.3 Standard** | `18 × 20 × 28 mm` | Entry funnel down | `2.35 mm` / `0.90 mm` | Customizable | `2.35 mm` bore build untested physically |
+| **v3.1 Micro** | `11.5 × 12 × 26 mm` | Spine-down; print box `26 × 12 × 11.5 mm` | `2.55 mm` / `1.10 mm` | Disabled | `single`, `bite=0.10`, round bore, PLA, A1 Mini, `0.08 mm` physically verified |
+
+Use the [v3.1 Micro printing and assembly guide](PRINTING_V3_1_MICRO.md) for the verified profile and setup. Its default direct-download STL is [`lead_sharpener_2mm_v3.1_micro_single_spine_down.stl`](stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_spine_down.stl); the full six-configuration web models are under `docs/models/v3_micro/`.
+
+Only the Micro `single` / `bite=0.10` / round / `2.55 mm` configuration is physically verified. Double-bevel, `bite=0.05` / `0.15`, both fallback STLs, v2.3 Standard's `2.35 mm` bore, PETG, and other blade batches are CAD/mesh checked only or untested physically. The Micro's minimum pilot-rim backing wall is `2.018 mm` (`single`, `bite=0.10`) and decreases by `0.60 mm` if engraved; Micro name engraving is therefore intentionally unavailable.
+
 ## Live Name Customizer (GitHub Pages)
 Customize the engraved or raised name, bevel type, and radial bite directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
 
@@ -45,6 +58,13 @@ Override parameters via environment variables:
 ```bash
 BITE="0.10" LABEL_TEXT="Shivansh" LABEL_STYLE="emboss" LABEL_FACE="side" ./render.sh
 ```
+
+Render the v3.1 Micro variants separately:
+```bash
+./render_v3.sh
+```
+
+The renderer uses OpenSCAD `--hardwarnings` for all six customizer models and four direct-download STLs. The existing `3mf/lead_sharpener_2mm_v2.2_A1Mini.3mf` is still built from v2.2; re-slice a fresh v3.1 Micro `.3mf` in Bambu Studio before printing the Micro edition.
 
 ## Recommended Print Settings (PLA / 0.4 mm Nozzle)
 - **Orientation:** Flat on `Z = 0` (lead entry funnel down, bore vertical)

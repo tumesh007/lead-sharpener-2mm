@@ -18,7 +18,7 @@
     <header>
       <div class="brand">
         <h1>2.0 mm Lead Sharpener Customizer</h1>
-        <span class="badge">v2.3 · Watertight STL</span>
+        <span class="badge" id="editionBadge">v2.3 Standard · CAD-checked mesh</span>
       </div>
       <div class="header-links">
         <a href="https://github.com/tumesh007/lead-sharpener-2mm" target="_blank" rel="noopener">GitHub Repo</a>
@@ -42,11 +42,96 @@
 
     <aside class="sidebar">
       <div class="field">
-        <div class="label-line">
-          <label for="labelText">Name on Sharpener</label>
-          <button type="button" class="btn-secondary" id="resetBtn" style="width:auto;padding:2px 8px;font-size:11px;">Reset</button>
+        <label for="variantSelect">Body Variant</label>
+        <select id="variantSelect">
+          <option value="standard">v2.3 Standard (18×20×28 mm — Labelled)</option>
+          <option value="micro">v3.1 Micro (11.5×12×26 mm — Geometry Box, Spine-Down)</option>
+        </select>
+      </div>
+
+      <div class="note" id="standardStatus">Vertical 2.35 mm bore: unprinted physically</div>
+      <div id="microDetails" hidden>
+        <div class="note" id="verificationBadge"></div>
+        <div class="specs">
+          <strong>v3.1 Micro specifications:</strong><br />
+          Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />
+          <code>guide_bore_d = 2.55 mm</code><br />
+          Exit channel: 1.10 mm<br />
+          ~2.9 g PLA (estimate)<br />
+          0.08 mm layer height · 0% supports · 3 mm brim
         </div>
-        <input id="labelText" type="text" maxlength="24" value="Shivansh" placeholder="Type a name (blank = plain)" autocomplete="off" />
+        <div class="note fallback-links">
+          Untested fallbacks:
+          <a href="../stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_teardrop_2.35.stl" download>teardrop_2.35 STL</a>
+          ·
+          <a href="../stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_vertical_2.35.stl" download>vertical_2.35 STL</a>
+          (untested)
+        </div>
+        <div class="note warn">Name engraving disabled on v3.1 Micro — spine sits flat on Z=0 and 0.60 mm engraving reduces the 2.018 mm min pilot rim wall to 1.418 mm. Use v2.3 Standard for custom text.</div>
+      </div>
+
+      <div id="labelControls">
+        <div class="field">
+          <div class="label-line">
+            <label for="labelText">Name on Sharpener</label>
+            <button type="button" class="btn-secondary" id="resetBtn" style="width:auto;padding:2px 8px;font-size:11px;">Reset</button>
+          </div>
+          <input id="labelText" type="text" maxlength="24" value="Shivansh" placeholder="Type a name (blank = plain)" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label>Text Style</label>
+          <div class="seg" id="styleSeg">
+            <button type="button" data-val="engrave" class="active">Engraved</button>
+            <button type="button" data-val="emboss">Raised</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Face Placement</label>
+          <div class="seg three" id="faceSeg">
+            <button type="button" data-val="spine" class="active">Spine (-X)</button>
+            <button type="button" data-val="side">Side (-Y)</button>
+            <button type="button" data-val="both">Both</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Orientation</label>
+          <div class="seg three" id="orientSeg">
+            <button type="button" data-val="vertical_up" class="active">Vert ↑</button>
+            <button type="button" data-val="vertical_down">Vert ↓</button>
+            <button type="button" data-val="horizontal">Horiz →</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fontSelect">Font</label>
+          <select id="fontSelect">
+            <option value="sans">Liberation Sans Bold</option>
+            <option value="narrow">Liberation Sans Narrow Bold</option>
+            <option value="mono">Liberation Mono Bold</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="label-line">
+            <label for="sizeRange">Font Size</label>
+            <label class="check-inline">
+              <input type="checkbox" id="autoFit" checked /> Auto-fit
+            </label>
+            <span class="val" id="sizeVal">5.2 mm</span>
+          </div>
+          <input id="sizeRange" type="range" min="1.5" max="8.0" step="0.1" value="5.2" disabled />
+        </div>
+
+        <div class="field">
+          <div class="label-line">
+            <label for="depthRange">Relief Depth</label>
+            <span class="val" id="depthVal">0.6 mm</span>
+          </div>
+          <input id="depthRange" type="range" min="0.3" max="1.0" step="0.05" value="0.6" />
+        </div>
       </div>
 
       <div class="field">
@@ -69,62 +154,8 @@
         </div>
       </div>
 
-      <div class="field">
-        <label>Text Style</label>
-        <div class="seg" id="styleSeg">
-          <button type="button" data-val="engrave" class="active">Engraved</button>
-          <button type="button" data-val="emboss">Raised</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Face Placement</label>
-        <div class="seg three" id="faceSeg">
-          <button type="button" data-val="spine" class="active">Spine (-X)</button>
-          <button type="button" data-val="side">Side (-Y)</button>
-          <button type="button" data-val="both">Both</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label>Orientation</label>
-        <div class="seg three" id="orientSeg">
-          <button type="button" data-val="vertical_up" class="active">Vert ↑</button>
-          <button type="button" data-val="vertical_down">Vert ↓</button>
-          <button type="button" data-val="horizontal">Horiz →</button>
-        </div>
-      </div>
-
-      <div class="field">
-        <label for="fontSelect">Font</label>
-        <select id="fontSelect">
-          <option value="sans">Liberation Sans Bold</option>
-          <option value="narrow">Liberation Sans Narrow Bold</option>
-          <option value="mono">Liberation Mono Bold</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <div class="label-line">
-          <label for="sizeRange">Font Size</label>
-          <label class="check-inline">
-            <input type="checkbox" id="autoFit" checked /> Auto-fit
-          </label>
-          <span class="val" id="sizeVal">5.2 mm</span>
-        </div>
-        <input id="sizeRange" type="range" min="1.5" max="8.0" step="0.1" value="5.2" disabled />
-      </div>
-
-      <div class="field">
-        <div class="label-line">
-          <label for="depthRange">Relief Depth</label>
-          <span class="val" id="depthVal">0.6 mm</span>
-        </div>
-        <input id="depthRange" type="range" min="0.3" max="1.0" step="0.05" value="0.6" />
-      </div>
-
       <div class="note" id="fitNote">
-        Runs 100% locally in your browser with Manifold-3D WASM — no uploads, no backend.
+        The customizer loads its WASM engine and fonts from this site; it sends no geometry or text to a backend.
       </div>
 
       <div class="actions">
@@ -132,7 +163,7 @@
         <button type="button" class="btn btn-secondary" id="downloadScadBtn">Download .scad Source</button>
       </div>
 
-      <div class="specs">
+      <div class="specs" id="standardSpecs">
         <strong>Recommended PLA settings (0.4 mm nozzle):</strong> Flat on <code>Z = 0</code> (entry funnel down),
         <code>0.12 mm</code> layer, <code>4</code> walls, <code>Arachne</code>, <code>60 mm/s</code> outer wall,
         <code>5 mm</code> brim, <code>0%</code> supports.

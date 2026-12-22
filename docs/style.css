@@ -17,6 +17,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -296,6 +300,22 @@ input[type="range"]:disabled {
   border-color: rgba(240, 173, 78, 0.45);
   background: rgba(240, 173, 78, 0.08);
   color: #f5cd91;
+}
+
+.note.verified {
+  border-color: rgba(56, 193, 114, 0.45);
+  background: rgba(56, 193, 114, 0.08);
+  color: #a7e6bf;
+}
+
+.fallback-links a {
+  color: var(--accent);
+}
+
+#labelControls {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
 }
 
 .actions {

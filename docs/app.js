@@ -20,13 +20,22 @@ function computeEdgeDrop(bevel, bite) {
   return bite + (bevel === 'double' ? (BLADE_ACTUAL_T / 2) / Math.cos(CONE_HALF_ANGLE_RAD) : 0);
 }
 
-// Minimum solid wall behind the tilted M2 screw pilot end cap (X = -9.0, no label)
+// Minimum solid wall behind the tilted M2 screw pilot rim, before any label cut.
 function computeBlankMinScrewWall(bevel, bite) {
   const drop = computeEdgeDrop(bevel, bite);
-  const x0 = 2.35 / 2 - drop;
+  const isMicro = state.variant === 'micro';
+  const guideBoreD = isMicro ? 2.55 : 2.35;
+  const rearBoundary = isMicro ? 8.0 : BODY_X / 2;
+  const x0 = guideBoreD / 2 - drop;
   const pxCenter = x0 - 5.2 * Math.cos(CONE_HALF_ANGLE_RAD) - (11.25 - 0.3) * Math.sin(CONE_HALF_ANGLE_RAD);
   const pxMin = pxCenter - (1.55 / 2) * Math.sin(CONE_HALF_ANGLE_RAD);
-  return BODY_X / 2 + pxMin;
+  return rearBoundary + pxMin;
+}
+
+function getModelFrame() {
+  return state.variant === 'micro'
+    ? { center: [13, 2, 5.75] }
+    : { center: [0, 0, BODY_H / 2] };
 }
 
 const FONT_DEFS = {
@@ -36,6 +45,7 @@ const FONT_DEFS = {
 };
 
 const state = {
+  variant: 'standard',
   text: 'Shivansh',
   bevel: 'single',
   bite: '0.10',
@@ -60,6 +70,12 @@ let buildTimer = null;
 // --- UI refs ---
 const el = {
   canvas: document.getElementById('viewport'),
+  variant: document.getElementById('variantSelect'),
+  editionBadge: document.getElementById('editionBadge'),
+  standardStatus: document.getElementById('standardStatus'),
+  microDetails: document.getElementById('microDetails'),
+  verificationBadge: document.getElementById('verificationBadge'),
+  labelControls: document.getElementById('labelControls'),
   text: document.getElementById('labelText'),
   resetBtn: document.getElementById('resetBtn'),
   dropVal: document.getElementById('dropVal'),
@@ -122,15 +138,17 @@ const bodyMat = new THREE.MeshStandardMaterial({
 });
 
 function setCameraView(view) {
-  controls.target.set(0, 0, BODY_H / 2);
+  const frame = getModelFrame();
+  const [cx, cy, cz] = frame.center;
+  controls.target.set(cx, cy, cz);
   if (view === 'spine') {
-    camera.position.set(-54, -22, 18);
+    camera.position.set(cx - 54, cy - 22, cz + 4);
   } else if (view === 'side') {
-    camera.position.set(-18, -56, 18);
+    camera.position.set(cx - 18, cy - 56, cz + 4);
   } else if (view === 'blade') {
-    camera.position.set(52, 26, 30);
+    camera.position.set(cx + 52, cy + 26, cz + 16);
   } else {
-    camera.position.set(-46, -42, 36);
+    camera.position.set(cx - 46, cy - 42, cz + 22);
   }
   controls.update();
 }
@@ -232,7 +250,7 @@ function manifoldToBinaryStl(manifold) {
   const triCount = tv.length / 3;
   const buf = new ArrayBuffer(84 + triCount * 50);
   const view = new DataView(buf);
-  const header = 'lead-sharpener-2mm v2.3 customizer (watertight binary STL)';
+  const header = 'lead-sharpener-2mm customizer (Manifold mesh binary STL)';
   for (let i = 0; i < Math.min(header.length, 80); i++) {
     view.setUint8(i, header.charCodeAt(i));
   }
@@ -401,14 +419,17 @@ async function ensureFont(key) {
   return font;
 }
 
-function baseKey(bevel, biteStr) {
-  return `${bevel}_bite${biteStr.replace('.', '')}`;
+function baseKey(variant, bevel, biteStr) {
+  const config = `${bevel}_bite${biteStr.replace('.', '')}`;
+  return variant === 'micro' ? `micro_${config}` : config;
 }
 
-async function ensureBaseManifold(bevel, biteStr) {
-  const key = baseKey(bevel, biteStr);
+async function ensureBaseManifold(variant, bevel, biteStr) {
+  const key = baseKey(variant, bevel, biteStr);
   if (baseManifolds[key]) return baseManifolds[key];
-  const url = `./models/base_${key}.stl`;
+  const url = variant === 'micro'
+    ? `./models/v3_micro/${key}.stl`
+    : `./models/base_${key}.stl`;
   const buf = await fetch(url).then((r) => {
     if (!r.ok) throw new Error(`Failed to load ${url}`);
     return r.arrayBuffer();
@@ -423,25 +444,44 @@ function updateWallReadout() {
   const drop = computeEdgeDrop(state.bevel, biteNum);
   el.dropVal.textContent = `drop: ${drop.toFixed(3)} mm`;
   const baseWall = computeBlankMinScrewWall(state.bevel, biteNum);
-  const usesSpine = state.face === 'spine' || state.face === 'both';
-  const textActive = state.text.trim().length > 0;
+  const usesSpine = state.variant === 'standard' && (state.face === 'spine' || state.face === 'both');
+  const textActive = state.variant === 'standard' && state.text.trim().length > 0;
   const spineCut = textActive && usesSpine && state.style === 'engrave' ? state.depth : 0;
   const minWall = baseWall - spineCut;
-  const warn = baseWall < 2.50 || minWall < 1.85;
+  const warn = state.variant === 'standard' && (baseWall < 2.50 || minWall < 1.85);
   el.wallStatus.className = `status-box ${warn ? 'warn' : 'ok'}`;
-  el.wallStatus.innerHTML = `Min screw wall: <strong>${minWall.toFixed(2)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (blank)'}`;
+  const wallPrecision = state.variant === 'micro' ? 3 : 2;
+  el.wallStatus.innerHTML = `Min ${state.variant === 'micro' ? 'pilot rim' : 'screw'} wall: <strong>${minWall.toFixed(wallPrecision)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (blank)'}`;
+}
+
+function updateVariantControls() {
+  const isMicro = state.variant === 'micro';
+  el.labelControls.hidden = isMicro;
+  el.labelControls.querySelectorAll('input, select, button').forEach((control) => {
+    control.disabled = isMicro || (control === el.sizeRange && state.autoFit);
+  });
+  el.standardStatus.hidden = isMicro;
+  document.getElementById('standardSpecs').hidden = isMicro;
+  el.microDetails.hidden = !isMicro;
+  el.editionBadge.textContent = isMicro
+    ? 'v3.1 Micro · CAD/mesh checked'
+    : 'v2.3 Standard · CAD-checked mesh';
+  el.verificationBadge.className = `note ${state.bevel === 'single' && state.bite === '0.10' ? 'verified' : 'warn'}`;
+  el.verificationBadge.textContent = state.bevel === 'single' && state.bite === '0.10'
+    ? 'Physically verified: A1 Mini, 0.4 mm nozzle, PLA, 0.08 mm — sharpens 2.0 mm lead to ~0.3 mm'
+    : 'Untested — CAD/mesh check only';
 }
 
 async function rebuild() {
   if (!wasm) return;
 
-  const cleanText = state.text.trim();
+  const cleanText = state.variant === 'standard' ? state.text.trim() : '';
   const [font, base] = await Promise.all([
-    ensureFont(state.fontKey),
-    ensureBaseManifold(state.bevel, state.bite),
+    state.variant === 'standard' ? ensureFont(state.fontKey) : Promise.resolve(null),
+    ensureBaseManifold(state.variant, state.bevel, state.bite),
   ]);
 
-  if (state.autoFit && cleanText.length > 0) {
+  if (state.variant === 'standard' && state.autoFit && cleanText.length > 0) {
     state.size = computeFittedSize(font, cleanText);
     el.sizeRange.value = state.size.toFixed(1);
   }
@@ -452,13 +492,13 @@ async function rebuild() {
   const t0 = performance.now();
   el.downloadStlBtn.disabled = true;
   el.meshStatus.className = 'status-box';
-  el.meshStatus.textContent = 'Building watertight mesh…';
+  el.meshStatus.textContent = 'Validating manifold mesh…';
 
   let fitWarn = '';
   let nextManifold = null;
 
   try {
-    if (cleanText.length === 0) {
+    if (state.variant === 'micro' || cleanText.length === 0) {
       nextManifold = base;
     } else {
       const path = font.getPath(cleanText, 0, 0, state.size);
@@ -516,19 +556,19 @@ async function rebuild() {
     const dt = Math.round(performance.now() - t0);
 
     el.meshStatus.className = 'status-box ok';
-    el.meshStatus.innerHTML = `<strong>Watertight</strong> · ${currentTriCount.toLocaleString()} tris · ${currentVolume.toFixed(0)} mm³ · ${dt} ms`;
+    el.meshStatus.innerHTML = `<strong>Manifold mesh</strong> · ${currentTriCount.toLocaleString()} tris · ${currentVolume.toFixed(0)} mm³ · ${dt} ms`;
     el.downloadStlBtn.disabled = false;
 
     const blankWall = computeBlankMinScrewWall(state.bevel, parseFloat(state.bite));
     if (fitWarn) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = fitWarn;
-    } else if (blankWall < 2.50 || (state.face !== 'side' && state.style === 'engrave' && blankWall - state.depth < 1.85)) {
+    } else if (state.variant === 'standard' && (blankWall < 2.50 || (state.face !== 'side' && state.style === 'engrave' && blankWall - state.depth < 1.85))) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = `Thin rear wall behind M2 screw pilot: ${blankWall.toFixed(2)} mm blank / ${(blankWall - (state.face !== 'side' && state.style === 'engrave' ? state.depth : 0)).toFixed(2)} mm with text. Prefer bite ≤ 0.10 mm, Side (-Y), or Raised.`;
     } else {
       el.fitNote.className = 'note';
-      el.fitNote.textContent = 'Runs 100% locally in your browser with Manifold-3D WASM — no uploads, no backend.';
+      el.fitNote.textContent = 'Models, fonts, and the WASM engine load from this site; no geometry or text is sent to a backend.';
     }
   } catch (err) {
     console.error(err);
@@ -550,6 +590,7 @@ function wireSegmented(id, key) {
     wrap.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state[key] = btn.dataset.val;
+    if (key === 'bevel' || key === 'bite') updateVariantControls();
     if (key === 'face') {
       if (state.face === 'side') setCameraView('side');
       else setCameraView('spine');
@@ -557,6 +598,14 @@ function wireSegmented(id, key) {
     scheduleRebuild();
   });
 }
+
+el.variant.addEventListener('change', () => {
+  state.variant = el.variant.value;
+  updateVariantControls();
+  setCameraView('iso');
+  updateWallReadout();
+  scheduleRebuild();
+});
 
 wireSegmented('bevelSeg', 'bevel');
 wireSegmented('biteSeg', 'bite');
@@ -626,15 +675,29 @@ function triggerDownload(blob, filename) {
 el.downloadStlBtn.addEventListener('click', () => {
   if (!currentManifold) return;
   const buf = manifoldToBinaryStl(currentManifold);
-  const name = `lead_sharpener_2mm_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${state.style}.stl`;
+  const name = state.variant === 'micro'
+    ? `lead_sharpener_2mm_v3.1_micro_${state.bevel}_bite${state.bite.replace('.', '')}_spine_down.stl`
+    : `lead_sharpener_2mm_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${state.style}.stl`;
   triggerDownload(new Blob([buf], { type: 'application/octet-stream' }), name);
 });
 
 el.downloadScadBtn.addEventListener('click', async () => {
+  const sourcePath = state.variant === 'micro'
+    ? '../lead_sharpener_v3_micro.scad'
+    : './lead_sharpener_v2_vertical.scad';
+  const resp = await fetch(sourcePath);
+  if (!resp.ok) throw new Error(`Failed to load ${sourcePath}`);
+  let scad = await resp.text();
+  if (state.variant === 'micro') {
+    scad = scad
+      .replace(/bevel\s*=\s*"[^"]*";/, `bevel             = "${state.bevel}";`)
+      .replace(/bite\s*=\s*[0-9.]+;/, `bite              = ${state.bite};`);
+    triggerDownload(new Blob([scad], { type: 'text/plain;charset=utf-8' }), 'lead_sharpener_v3_micro.scad');
+    return;
+  }
+
   const escText = state.text.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const fontScad = FONT_DEFS[state.fontKey].scad;
-  const resp = await fetch('./lead_sharpener_v2_vertical.scad');
-  let scad = await resp.text();
   const scadSize = state.size / 1.36; // Convert OpenType em-size to OpenSCAD text() size
   scad = scad
     .replace(/bevel\s*=\s*"[^"]*";/, `bevel           = "${state.bevel}";`)
@@ -655,10 +718,12 @@ async function init() {
     wasm.setup();
 
     await Promise.all([
-      ensureBaseManifold(state.bevel, state.bite),
+      ensureBaseManifold(state.variant, state.bevel, state.bite),
       ensureFont('sans'),
     ]);
 
+    updateVariantControls();
+    updateWallReadout();
     await rebuild();
   } catch (err) {
     console.error(err);
