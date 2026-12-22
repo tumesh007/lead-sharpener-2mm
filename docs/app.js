@@ -8,10 +8,32 @@ const BODY_Y = 20.0;
 const BODY_H = 28.0;
 const CORNER_R = 3.5;
 
+const MICRO_BODY_H = 26.0;
+const MICRO_X_MIN = -8.0;
+const MICRO_X_MAX = 3.5;
+const MICRO_Y_MIN = -4.0;
+const MICRO_Y_MAX = 8.0;
+const MICRO_CORNER_R = 2.0;
+// Spine-down maps sharpener_v3() (x, y, z) -> (26 - z, y, x + 8).
+const MICRO_CENTER_X = MICRO_BODY_H / 2; // 13.0
+const MICRO_CENTER_Z = ((MICRO_X_MIN + MICRO_CORNER_R) + (MICRO_X_MAX - MICRO_CORNER_R)) / 2 - MICRO_X_MIN; // 5.75
+const MICRO_SIDE_WALL = 1.50; // y = -4.0 to shaving slot (-2.5)
+const MICRO_BACK_WALL = 1.60; // y = +8.0 to blade pocket (+6.4)
+
 const FACE_BOUNDS = {
-  spine: { u: BODY_Y - 2 * CORNER_R - 1.6, v: BODY_H - 4.0, label: 'Spine (-X, 13×28 mm)' },
-  side:  { u: BODY_X - 2 * CORNER_R - 1.6, v: BODY_H - 4.0, label: 'Side (-Y, 11×28 mm)' },
+  spine:      { u: BODY_Y - 2 * CORNER_R - 1.6, v: BODY_H - 4.0, label: 'Spine (-X, 13×28 mm)' },
+  side:       { u: BODY_X - 2 * CORNER_R - 1.6, v: BODY_H - 4.0, label: 'Side (-Y, 11×28 mm)' },
+  micro_side: { u: MICRO_BODY_H - 4.0, v: (MICRO_X_MAX - MICRO_X_MIN) - 2 * MICRO_CORNER_R - 1.5, label: 'Side (-Y, 22×7.5 mm)' },
+  micro_back: { u: MICRO_BODY_H - 4.0, v: (MICRO_X_MAX - MICRO_X_MIN) - 2 * MICRO_CORNER_R - 1.5, label: 'Back (+Y, 22×7.5 mm)' },
 };
+
+function isMicroVariant(variant = state.variant) {
+  return variant === 'micro' || variant === 'micro_labelled';
+}
+
+function isLabelEnabled(variant = state.variant) {
+  return variant === 'standard' || variant === 'micro_labelled';
+}
 
 const CONE_HALF_ANGLE_RAD = (10.0 * Math.PI) / 180.0;
 const BLADE_ACTUAL_T = 0.60;
@@ -20,12 +42,12 @@ function computeEdgeDrop(bevel, bite) {
   return bite + (bevel === 'double' ? (BLADE_ACTUAL_T / 2) / Math.cos(CONE_HALF_ANGLE_RAD) : 0);
 }
 
-// Minimum solid wall behind the tilted M2 screw pilot rim, before any label cut.
+// Minimum solid wall behind the tilted M2 screw pilot rim, before any spine label cut.
 function computeBlankMinScrewWall(bevel, bite) {
   const drop = computeEdgeDrop(bevel, bite);
-  const isMicro = state.variant === 'micro';
-  const guideBoreD = isMicro ? 2.55 : 2.35;
-  const rearBoundary = isMicro ? 8.0 : BODY_X / 2;
+  const micro = isMicroVariant();
+  const guideBoreD = micro ? 2.55 : 2.35;
+  const rearBoundary = micro ? Math.abs(MICRO_X_MIN) : BODY_X / 2;
   const x0 = guideBoreD / 2 - drop;
   const pxCenter = x0 - 5.2 * Math.cos(CONE_HALF_ANGLE_RAD) - (11.25 - 0.3) * Math.sin(CONE_HALF_ANGLE_RAD);
   const pxMin = pxCenter - (1.55 / 2) * Math.sin(CONE_HALF_ANGLE_RAD);
@@ -33,8 +55,8 @@ function computeBlankMinScrewWall(bevel, bite) {
 }
 
 function getModelFrame() {
-  return state.variant === 'micro'
-    ? { center: [13, 2, 5.75] }
+  return isMicroVariant()
+    ? { center: [MICRO_CENTER_X, 2, MICRO_CENTER_Z] }
     : { center: [0, 0, BODY_H / 2] };
 }
 
@@ -45,17 +67,17 @@ const FONT_DEFS = {
 };
 
 const state = {
-  variant: 'standard',
+  variant: 'micro_labelled',
   text: 'Shivansh',
   bevel: 'single',
   bite: '0.10',
   style: 'engrave',
-  face: 'spine',
-  orientation: 'vertical_up',
+  face: 'side',
+  orientation: 'horizontal',
   fontKey: 'sans',
   autoFit: true,
-  size: 5.2,
-  depth: 0.6,
+  size: 4.0,
+  depth: 0.5,
 };
 
 let wasm = null;
@@ -74,8 +96,13 @@ const el = {
   editionBadge: document.getElementById('editionBadge'),
   standardStatus: document.getElementById('standardStatus'),
   microDetails: document.getElementById('microDetails'),
+  microSpecs: document.getElementById('microSpecs'),
+  microLabelNote: document.getElementById('microLabelNote'),
   verificationBadge: document.getElementById('verificationBadge'),
   labelControls: document.getElementById('labelControls'),
+  styleSeg: document.getElementById('styleSeg'),
+  faceSeg: document.getElementById('faceSeg'),
+  orientSeg: document.getElementById('orientSeg'),
   text: document.getElementById('labelText'),
   resetBtn: document.getElementById('resetBtn'),
   dropVal: document.getElementById('dropVal'),
@@ -107,7 +134,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.target.set(0, 0, BODY_H / 2);
-controls.minDistance = 24;
+controls.minDistance = 16;
 controls.maxDistance = 160;
 
 // Build plate grid on Z = 0
@@ -140,15 +167,32 @@ const bodyMat = new THREE.MeshStandardMaterial({
 function setCameraView(view) {
   const frame = getModelFrame();
   const [cx, cy, cz] = frame.center;
-  controls.target.set(cx, cy, cz);
-  if (view === 'spine') {
-    camera.position.set(cx - 54, cy - 22, cz + 4);
-  } else if (view === 'side') {
-    camera.position.set(cx - 18, cy - 56, cz + 4);
-  } else if (view === 'blade') {
-    camera.position.set(cx + 52, cy + 26, cz + 16);
+  if (isMicroVariant()) {
+    controls.target.set(cx, cy, cz);
+    if (view === 'side') {
+      camera.position.set(cx, -40, cz + 5);
+    } else if (view === 'back') {
+      camera.position.set(cx, 44, cz + 5);
+    } else if (view === 'spine') {
+      camera.position.set(cx - 10, -20, -26);
+    } else if (view === 'blade') {
+      camera.position.set(cx + 22, 16, cz + 30);
+    } else {
+      camera.position.set(cx + 24, -30, cz + 18);
+    }
   } else {
-    camera.position.set(cx - 46, cy - 42, cz + 22);
+    controls.target.set(cx, cy, cz);
+    if (view === 'spine') {
+      camera.position.set(cx - 54, cy - 22, cz + 4);
+    } else if (view === 'side') {
+      camera.position.set(cx - 18, cy - 56, cz + 4);
+    } else if (view === 'back') {
+      camera.position.set(cx - 18, cy + 56, cz + 4);
+    } else if (view === 'blade') {
+      camera.position.set(cx + 52, cy + 26, cz + 16);
+    } else {
+      camera.position.set(cx - 46, cy - 42, cz + 22);
+    }
   }
   controls.update();
 }
@@ -164,7 +208,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 resize();
-setCameraView('spine');
+setCameraView('side');
 
 function animate() {
   requestAnimationFrame(animate);
@@ -350,11 +394,18 @@ function measureTextBounds(font, text, size) {
   return { bb, w, h };
 }
 
+function getActiveFaceKeys() {
+  if (isMicroVariant()) {
+    return state.face === 'both' ? ['micro_side', 'micro_back'] : [state.face === 'back' ? 'micro_back' : 'micro_side'];
+  }
+  return state.face === 'both' ? ['spine', 'side'] : [state.face];
+}
+
 function computeFittedSize(font, text) {
   const ref = measureTextBounds(font, text, 10);
-  if (ref.w <= 0 || ref.h <= 0) return 5.2;
+  if (ref.w <= 0 || ref.h <= 0) return isMicroVariant() ? 4.0 : 5.2;
 
-  const faces = state.face === 'both' ? ['spine', 'side'] : [state.face];
+  const faces = getActiveFaceKeys();
   const minU = Math.min(...faces.map((f) => FACE_BOUNDS[f].u));
   const minV = Math.min(...faces.map((f) => FACE_BOUNDS[f].v));
   const isVert = state.orientation !== 'horizontal';
@@ -363,7 +414,8 @@ function computeFittedSize(font, text) {
   const maxW = isVert ? minV : minU;
   const maxH = isVert ? minU : minV;
   const fitted = 10 * Math.min(maxW / ref.w, maxH / ref.h);
-  return Math.max(1.5, Math.min(8.0, Math.floor(fitted * 10) / 10));
+  const maxCap = isMicroVariant() ? 5.6 : 8.0; // cap near v3.2 default (~4.0 OpenSCAD / ~5.5 em)
+  return Math.max(1.5, Math.min(maxCap, Math.floor(fitted * 10) / 10));
 }
 
 function buildTextManifoldForFace(polys, bounds, depth, isCut, face, orientation) {
@@ -392,17 +444,25 @@ function buildTextManifoldForFace(polys, bounds, depth, isCut, face, orientation
   let t1 = solid.translate([0, 0, zOff]);
   solid.delete();
 
-  // Match OpenSCAD:
-  //   spine (-X): translate([-BODY_X/2, 0, BODY_H/2]) rotate([90, 0, -90])
-  //   side  (-Y): translate([0, -BODY_Y/2, BODY_H/2]) rotate([90, 0, 0])
+  // Match OpenSCAD placements:
+  //   v2.3 spine (-X): translate([-BODY_X/2, 0, BODY_H/2]) rotate([90, 0, -90])
+  //   v2.3 side  (-Y): translate([0, -BODY_Y/2, BODY_H/2]) rotate([90, 0, 0])
+  //   v3.2 spine_down side (-Y): translate([13.0, -4.0, 5.75]) rotate([90, 0, 0])
+  //   v3.2 spine_down back (+Y): translate([13.0,  8.0, 5.75]) rotate([90, 0, 180])
   let t2;
   let t3;
   if (face === 'spine') {
     t2 = t1.rotate([90, 0, -90]);
     t3 = t2.translate([-BODY_X / 2, 0, BODY_H / 2]);
-  } else {
+  } else if (face === 'side') {
     t2 = t1.rotate([90, 0, 0]);
     t3 = t2.translate([0, -BODY_Y / 2, BODY_H / 2]);
+  } else if (face === 'micro_side') {
+    t2 = t1.rotate([90, 0, 0]);
+    t3 = t2.translate([MICRO_CENTER_X, MICRO_Y_MIN, MICRO_CENTER_Z]);
+  } else {
+    t2 = t1.rotate([90, 0, 180]);
+    t3 = t2.translate([MICRO_CENTER_X, MICRO_Y_MAX, MICRO_CENTER_Z]);
   }
   t1.delete();
   t2.delete();
@@ -421,13 +481,13 @@ async function ensureFont(key) {
 
 function baseKey(variant, bevel, biteStr) {
   const config = `${bevel}_bite${biteStr.replace('.', '')}`;
-  return variant === 'micro' ? `micro_${config}` : config;
+  return isMicroVariant(variant) ? `micro_${config}` : config;
 }
 
 async function ensureBaseManifold(variant, bevel, biteStr) {
   const key = baseKey(variant, bevel, biteStr);
   if (baseManifolds[key]) return baseManifolds[key];
-  const url = variant === 'micro'
+  const url = isMicroVariant(variant)
     ? `./models/v3_micro/${key}.stl`
     : `./models/base_${key}.stl`;
   const buf = await fetch(url).then((r) => {
@@ -439,49 +499,130 @@ async function ensureBaseManifold(variant, bevel, biteStr) {
   return m;
 }
 
+function getMicroLabelBackingWall() {
+  if (state.face === 'back') return MICRO_BACK_WALL;
+  return MICRO_SIDE_WALL; // 'side' or 'both' (shaving slot on -Y is thinner: 1.50 vs 1.60 mm)
+}
+
 function updateWallReadout() {
   const biteNum = parseFloat(state.bite);
   const drop = computeEdgeDrop(state.bevel, biteNum);
   el.dropVal.textContent = `drop: ${drop.toFixed(3)} mm`;
+  const micro = isMicroVariant();
   const baseWall = computeBlankMinScrewWall(state.bevel, biteNum);
   const usesSpine = state.variant === 'standard' && (state.face === 'spine' || state.face === 'both');
-  const textActive = state.variant === 'standard' && state.text.trim().length > 0;
+  const textActive = isLabelEnabled() && state.text.trim().length > 0;
   const spineCut = textActive && usesSpine && state.style === 'engrave' ? state.depth : 0;
   const minWall = baseWall - spineCut;
-  const warn = state.variant === 'standard' && (baseWall < 2.50 || minWall < 1.85);
+  const microLabelWall = state.variant === 'micro_labelled' && textActive
+    ? getMicroLabelBackingWall() - state.depth
+    : null;
+  const warn = (state.variant === 'standard' && (baseWall < 2.50 || minWall < 1.85))
+    || (microLabelWall !== null && microLabelWall < 0.80);
   el.wallStatus.className = `status-box ${warn ? 'warn' : 'ok'}`;
-  const wallPrecision = state.variant === 'micro' ? 3 : 2;
-  el.wallStatus.innerHTML = `Min ${state.variant === 'micro' ? 'pilot rim' : 'screw'} wall: <strong>${minWall.toFixed(wallPrecision)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (blank)'}`;
+  const wallPrecision = micro ? 3 : 2;
+  if (state.variant === 'micro_labelled' && textActive) {
+    el.wallStatus.innerHTML = `Min pilot rim wall: <strong>${minWall.toFixed(wallPrecision)} mm</strong> · label wall: <strong>${microLabelWall.toFixed(2)} mm</strong>`;
+  } else {
+    el.wallStatus.innerHTML = `Min ${micro ? 'pilot rim' : 'screw'} wall: <strong>${minWall.toFixed(wallPrecision)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (blank)'}`;
+  }
+}
+
+function syncSegmentedActive(container, val) {
+  container.querySelectorAll('button[data-val]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.val === val);
+  });
+}
+
+function updateFaceButtonsForVariant() {
+  const buttons = el.faceSeg.querySelectorAll('button');
+  if (isMicroVariant()) {
+    buttons[0].dataset.val = 'side';
+    buttons[0].textContent = 'Side (-Y)';
+    buttons[1].dataset.val = 'back';
+    buttons[1].textContent = 'Back (+Y)';
+    buttons[2].dataset.val = 'both';
+    buttons[2].textContent = 'Both';
+  } else {
+    buttons[0].dataset.val = 'spine';
+    buttons[0].textContent = 'Spine (-X)';
+    buttons[1].dataset.val = 'side';
+    buttons[1].textContent = 'Side (-Y)';
+    buttons[2].dataset.val = 'both';
+    buttons[2].textContent = 'Both';
+  }
+  syncSegmentedActive(el.faceSeg, state.face);
 }
 
 function updateVariantControls() {
-  const isMicro = state.variant === 'micro';
-  el.labelControls.hidden = isMicro;
+  const micro = isMicroVariant();
+  const microLabelled = state.variant === 'micro_labelled';
+  const labelsOn = isLabelEnabled();
+
+  el.labelControls.hidden = !labelsOn;
   el.labelControls.querySelectorAll('input, select, button').forEach((control) => {
-    control.disabled = isMicro || (control === el.sizeRange && state.autoFit);
+    control.disabled = !labelsOn || (control === el.sizeRange && state.autoFit);
   });
-  el.standardStatus.hidden = isMicro;
-  document.getElementById('standardSpecs').hidden = isMicro;
-  el.microDetails.hidden = !isMicro;
-  el.editionBadge.textContent = isMicro
-    ? 'v3.1 Micro · CAD/mesh checked'
-    : 'v2.3 Standard · CAD-checked mesh';
-  el.verificationBadge.className = `note ${state.bevel === 'single' && state.bite === '0.10' ? 'verified' : 'warn'}`;
-  el.verificationBadge.textContent = state.bevel === 'single' && state.bite === '0.10'
-    ? 'Physically verified: A1 Mini, 0.4 mm nozzle, PLA, 0.08 mm — sharpens 2.0 mm lead to ~0.3 mm'
-    : 'Untested — CAD/mesh check only';
+
+  if (microLabelled) {
+    // v3.2.scad supports recessed engraving along the horizontal 26 mm body only.
+    el.styleSeg.querySelector('button[data-val="emboss"]').disabled = true;
+    el.orientSeg.querySelector('button[data-val="vertical_up"]').disabled = true;
+    el.orientSeg.querySelector('button[data-val="vertical_down"]').disabled = true;
+  }
+  syncSegmentedActive(el.styleSeg, state.style);
+  syncSegmentedActive(el.orientSeg, state.orientation);
+  updateFaceButtonsForVariant();
+
+  el.standardStatus.hidden = micro;
+  document.getElementById('standardSpecs').hidden = micro;
+  el.microDetails.hidden = !micro;
+
+  if (microLabelled) {
+    el.editionBadge.textContent = 'v3.2 Micro Labelled · CAD/mesh checked';
+    el.microSpecs.innerHTML = '<strong>v3.2 Micro Labelled specifications:</strong><br />'
+      + 'Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />'
+      + '<code>guide_bore_d = 2.55 mm</code> · Exit channel: 1.10 mm<br />'
+      + 'Recessed label band: 22.0 × 7.5 mm flat on Side (-Y) / Back (+Y)<br />'
+      + '~2.9 g PLA (estimate) · 0.08 mm layer · 0% supports · 3 mm brim';
+    el.microLabelNote.className = 'note';
+    el.microLabelNote.textContent = 'Engraving cuts into Side (-Y) / Back (+Y), keeping the -X bed spine flat and preserving the 2.018 mm M2 pilot rim wall (1.00 mm wall behind -Y / 1.10 mm behind +Y at 0.50 mm depth).';
+  } else if (micro) {
+    el.editionBadge.textContent = 'v3.1 Micro · Verified base (no label)';
+    el.microSpecs.innerHTML = '<strong>v3.1 Micro specifications:</strong><br />'
+      + 'Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />'
+      + '<code>guide_bore_d = 2.55 mm</code> · Exit channel: 1.10 mm<br />'
+      + '~2.9 g PLA (estimate) · 0.08 mm layer · 0% supports · 3 mm brim';
+    el.microLabelNote.className = 'note warn';
+    el.microLabelNote.textContent = 'Name engraving is disabled on v3.1 Micro (unlabelled verified print). Switch to v3.2 Micro Labelled above for custom recessed Side (-Y) / Back (+Y) text.';
+  } else {
+    el.editionBadge.textContent = 'v2.3 Standard · CAD-checked mesh';
+  }
+
+  const verifiedBase = state.bevel === 'single' && state.bite === '0.10';
+  el.verificationBadge.className = `note ${verifiedBase ? 'verified' : 'warn'}`;
+  if (microLabelled) {
+    el.verificationBadge.textContent = verifiedBase
+      ? 'Base v3.1 geometry physically verified (A1 Mini, PLA, 0.08 mm — sharpens 2.0 mm lead to ~0.3 mm). v3.2 recessed label: CAD/mesh checked (labelled print untested).'
+      : 'Untested — CAD/mesh check only';
+  } else {
+    el.verificationBadge.textContent = verifiedBase
+      ? 'Physically verified: A1 Mini, 0.4 mm nozzle, PLA, 0.08 mm — sharpens 2.0 mm lead to ~0.3 mm'
+      : 'Untested — CAD/mesh check only';
+  }
 }
 
 async function rebuild() {
   if (!wasm) return;
 
-  const cleanText = state.variant === 'standard' ? state.text.trim() : '';
+  const labelsOn = isLabelEnabled();
+  const cleanText = labelsOn ? state.text.trim() : '';
   const [font, base] = await Promise.all([
-    state.variant === 'standard' ? ensureFont(state.fontKey) : Promise.resolve(null),
+    labelsOn ? ensureFont(state.fontKey) : Promise.resolve(null),
     ensureBaseManifold(state.variant, state.bevel, state.bite),
   ]);
 
-  if (state.variant === 'standard' && state.autoFit && cleanText.length > 0) {
+  if (labelsOn && state.autoFit && cleanText.length > 0) {
     state.size = computeFittedSize(font, cleanText);
     el.sizeRange.value = state.size.toFixed(1);
   }
@@ -498,7 +639,7 @@ async function rebuild() {
   let nextManifold = null;
 
   try {
-    if (state.variant === 'micro' || cleanText.length === 0) {
+    if (!labelsOn || cleanText.length === 0) {
       nextManifold = base;
     } else {
       const path = font.getPath(cleanText, 0, 0, state.size);
@@ -512,7 +653,7 @@ async function rebuild() {
         const h = bb.y2 - bb.y1;
         const span = state.orientation === 'horizontal' ? w : h;
         const along = state.orientation === 'horizontal' ? h : w;
-        const faces = state.face === 'both' ? ['spine', 'side'] : [state.face];
+        const faces = getActiveFaceKeys();
         const maxSpan = Math.min(...faces.map((f) => FACE_BOUNDS[f].u));
         const maxAlong = Math.min(...faces.map((f) => FACE_BOUNDS[f].v));
         if (span > maxSpan + 0.1 || along > maxAlong + 0.1) {
@@ -563,6 +704,13 @@ async function rebuild() {
     if (fitWarn) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = fitWarn;
+    } else if (state.variant === 'micro_labelled' && cleanText.length > 0 && getMicroLabelBackingWall() - state.depth < 0.80) {
+      const backing = getMicroLabelBackingWall();
+      el.fitNote.className = 'note warn';
+      el.fitNote.textContent = `Thin wall behind label (${(backing - state.depth).toFixed(2)} mm left on ${state.face === 'back' ? 'Back (+Y)' : 'Side (-Y)'}). Prefer depth ≤ 0.50 mm (recommended default).`;
+    } else if (state.variant === 'micro_labelled' && state.face === 'both') {
+      el.fitNote.className = 'note';
+      el.fitNote.textContent = 'STL includes engraved text on both Side (-Y) and Back (+Y). Note: downloadable v3.2 .scad supports one face at a time and defaults to "side".';
     } else if (state.variant === 'standard' && (blankWall < 2.50 || (state.face !== 'side' && state.style === 'engrave' && blankWall - state.depth < 1.85))) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = `Thin rear wall behind M2 screw pilot: ${blankWall.toFixed(2)} mm blank / ${(blankWall - (state.face !== 'side' && state.style === 'engrave' ? state.depth : 0)).toFixed(2)} mm with text. Prefer bite ≤ 0.10 mm, Side (-Y), or Raised.`;
@@ -592,8 +740,11 @@ function wireSegmented(id, key) {
     state[key] = btn.dataset.val;
     if (key === 'bevel' || key === 'bite') updateVariantControls();
     if (key === 'face') {
-      if (state.face === 'side') setCameraView('side');
-      else setCameraView('spine');
+      if (isMicroVariant()) {
+        setCameraView(state.face === 'back' ? 'back' : 'side');
+      } else {
+        setCameraView(state.face === 'side' ? 'side' : 'spine');
+      }
     }
     scheduleRebuild();
   });
@@ -601,8 +752,26 @@ function wireSegmented(id, key) {
 
 el.variant.addEventListener('change', () => {
   state.variant = el.variant.value;
+  if (state.variant === 'micro_labelled') {
+    state.style = 'engrave';
+    state.orientation = 'horizontal';
+    if (state.face === 'spine') state.face = 'side';
+    state.depth = 0.5;
+    el.depthRange.value = '0.5';
+  } else if (state.variant === 'standard') {
+    if (state.face === 'back') state.face = 'spine';
+    state.orientation = 'vertical_up';
+    state.depth = 0.6;
+    el.depthRange.value = '0.6';
+  }
   updateVariantControls();
-  setCameraView('iso');
+  if (state.variant === 'micro_labelled') {
+    setCameraView(state.face === 'back' ? 'back' : 'side');
+  } else if (state.variant === 'micro') {
+    setCameraView('iso');
+  } else {
+    setCameraView(state.face === 'side' ? 'side' : 'spine');
+  }
   updateWallReadout();
   scheduleRebuild();
 });
@@ -619,13 +788,14 @@ el.text.addEventListener('input', () => {
 });
 
 el.resetBtn.addEventListener('click', () => {
+  const defaultDepth = state.variant === 'micro_labelled' ? 0.5 : 0.6;
   state.text = 'Shivansh';
   state.autoFit = true;
-  state.depth = 0.6;
+  state.depth = defaultDepth;
   el.text.value = 'Shivansh';
   el.autoFit.checked = true;
   el.sizeRange.disabled = true;
-  el.depthRange.value = '0.6';
+  el.depthRange.value = String(defaultDepth);
   scheduleRebuild();
 });
 
@@ -675,16 +845,23 @@ function triggerDownload(blob, filename) {
 el.downloadStlBtn.addEventListener('click', () => {
   if (!currentManifold) return;
   const buf = manifoldToBinaryStl(currentManifold);
-  const name = state.variant === 'micro'
-    ? `lead_sharpener_2mm_v3.1_micro_${state.bevel}_bite${state.bite.replace('.', '')}_spine_down.stl`
-    : `lead_sharpener_2mm_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${state.style}.stl`;
+  let name;
+  if (state.variant === 'micro_labelled') {
+    const faceTag = state.face === 'both' ? 'side_back' : state.face;
+    name = `lead_sharpener_2mm_v3.2_micro_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${faceTag}_spine_down.stl`;
+  } else if (state.variant === 'micro') {
+    name = `lead_sharpener_2mm_v3.1_micro_${state.bevel}_bite${state.bite.replace('.', '')}_spine_down.stl`;
+  } else {
+    name = `lead_sharpener_2mm_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${state.style}.stl`;
+  }
   triggerDownload(new Blob([buf], { type: 'application/octet-stream' }), name);
 });
 
 el.downloadScadBtn.addEventListener('click', async () => {
-  const sourcePath = state.variant === 'micro'
-    ? '../lead_sharpener_v3_micro.scad'
-    : './lead_sharpener_v2_vertical.scad';
+  let sourcePath = './lead_sharpener_v2_vertical.scad';
+  if (state.variant === 'micro_labelled') sourcePath = './lead_sharpener_v3.2.scad';
+  else if (state.variant === 'micro') sourcePath = './lead_sharpener_v3_micro.scad';
+
   const resp = await fetch(sourcePath);
   if (!resp.ok) throw new Error(`Failed to load ${sourcePath}`);
   let scad = await resp.text();
@@ -699,6 +876,23 @@ el.downloadScadBtn.addEventListener('click', async () => {
   const escText = state.text.trim().replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const fontScad = FONT_DEFS[state.fontKey].scad;
   const scadSize = state.size / 1.36; // Convert OpenType em-size to OpenSCAD text() size
+
+  if (state.variant === 'micro_labelled') {
+    const faceForScad = state.face === 'back' ? 'back' : 'side';
+    const isAllCaps = state.text.trim().length > 0 && state.text.trim() === state.text.trim().toUpperCase() && /[A-Z]/.test(state.text);
+    scad = scad
+      .replace(/bevel\s*=\s*"[^"]*";/, `bevel             = "${state.bevel}";`)
+      .replace(/bite\s*=\s*[0-9.]+;/, `bite              = ${state.bite};`)
+      .replace(/label_text\s*=\s*"[^"]*";/, `label_text        = "${escText}";`)
+      .replace(/label_font\s*=\s*"[^"]*";/, `label_font        = "${fontScad}";`)
+      .replace(/label_size\s*=\s*[0-9.]+;/, `label_size        = ${scadSize.toFixed(2)};`)
+      .replace(/label_depth\s*=\s*[0-9.]+;/, `label_depth       = ${state.depth.toFixed(2)};`)
+      .replace(/label_face\s*=\s*"[^"]*";/, `label_face        = "${faceForScad}";`)
+      .replace(/label_width_k\s*=\s*[0-9.]+;/, `label_width_k     = ${isAllCaps ? '0.95' : '0.80'};`);
+    triggerDownload(new Blob([scad], { type: 'text/plain;charset=utf-8' }), `lead_sharpener_v3.2_${slugify(state.text)}.scad`);
+    return;
+  }
+
   scad = scad
     .replace(/bevel\s*=\s*"[^"]*";/, `bevel           = "${state.bevel}";`)
     .replace(/bite\s*=\s*[0-9.]+;/, `bite            = ${state.bite};`)
