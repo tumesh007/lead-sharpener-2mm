@@ -22,8 +22,13 @@ The v3.2 source restores a recessed label over the v3.1 Micro body. Defaults are
 
 OpenSCAD 2021.01 `--hardwarnings` renders and mesh checks passed for the default labelled model and all six label-face/orientation combinations. At `1.4 mm` cutter depth, tested label cutters did not intersect the cone, blade-seat/slot, or screw pilot. These are CAD checks only: the labelled v3.2 print has not been physically tested. The supplied archive's STL is ASCII; the repository download is a binary STL rendered from its SCAD source.
 
+#### Technical Blueprint (`v3.2 Micro Labelled`, 2:1 Scale on A4)
+Generated with [Cota3D](https://mbmr3dworks.github.io/Cota3D/) from `lead_sharpener_v3.2_default_spine_down.stl` (`26.0 × 12.0 × 11.5 mm` spine-down print envelope, 300 DPI):
+
+![Technical Blueprint — 2.0 mm Lead Sharpener v3.2 Micro (Cota3D)](preview/blueprint_v3.2_cota3d.png)
+
 ## Live Name Customizer (GitHub Pages)
-Customize the engraved or raised name, bevel type, and radial bite directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
+Customize the **v3.2 Micro Labelled** (default), **v3.1 Micro**, or **v2.3 Standard** directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
 
 **https://tumesh007.github.io/lead-sharpener-2mm/**
 
