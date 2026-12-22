@@ -3,7 +3,7 @@
 - **Model Envelope:** `11.5 × 12.0 × 26.0 mm` (~2.9 g PLA estimate — update from Bambu Studio slice readout)
 - **Print Orientation & Bounding Box:** `spine_down` default (`26.0 × 12.0 × 11.5 mm` on plate) — `-X` spine sits flat on `Z = 0`, blade pocket and shaving slot face straight upward
 - **Hardware:** Salvaged standard single-bevel blade (`23.1 × 6.2 × 0.6 mm`, off-center `2.7 mm` hole `3.7 mm` from sharp edge, `11.25 mm` from entry-side end — DOMS / Nataraj style) + original `M2 × 6.6 mm` screw (`1.4 mm` head, `5.2 mm` shank)
-- **Companion Edition:** `v2.3 Standard` (`18.0 × 20.0 × 28.0 mm`, vertical `2.35 mm` bore) stays in parallel for users who prefer a larger grip and the engraved `"Shivansh"` spine label.
+- **Companion Editions:** `v2.3 Standard` (`18.0 × 20.0 × 28.0 mm`, vertical `2.35 mm` bore) stays in parallel for a larger grip and browser-customized name labels. `v3.2 Micro Labelled` restores a recessed default `"Shivansh"` side label; it is CAD/mesh checked but has not been physically tested.
 
 ## Test Status Matrix
 | Variant / Setting | Status | Notes |
@@ -22,7 +22,7 @@
 - In `spine_down` orientation, the flat `-X` spine sits directly on the Textured PEI Plate (`Z = 0`), turning recessed spine text into messy first-layer bridging.
 - True minimum rear backing behind the tilted pilot rim (`0.775 × sin(10°) = 0.135 mm` offset included) is **`2.018 mm`** on `single`, `bite = 0.10` (`2.609 mm` behind the actual `4.6 mm` screw tip), and **`1.663 mm`** on `double`, `bite = 0.15`. Engraving `0.60 mm` deep reduces those to **`1.418 mm`** / **`1.063 mm`**, raising split risk when driving a self-tapping screw.
 - The `+Y` retaining wall is only `1.60 mm` thick (4 wall loops) — engraving `0.60 mm` there drops it to `1.00 mm`.
-- **Want custom text?** Use the parallel **v2.3 Standard** OpenSCAD file (`lead_sharpener_v2_vertical.scad`).
+- **Want custom text?** Use the parallel **v2.3 Standard** browser customizer or edit the **v3.2 Micro** OpenSCAD source (`lead_sharpener_v3.2.scad`). The v3.2 engraved model is not yet physically tested.
 
 ## Verified Bambu Studio Settings — `spine_down` (0.4 mm Nozzle, PLA, A1 Mini)
 Base preset: **`0.08mm Extra Fine @BBL A1M`** (~143 layers across `11.5 mm`; typically ~12–18 min depending on cooling slowdown).

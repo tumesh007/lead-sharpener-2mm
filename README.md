@@ -4,16 +4,23 @@ Parametric OpenSCAD design + **browser-based STL name customizer** custom-fitted
 
 ## Parallel Editions
 
-The **v2.3 Standard** and **v3.1 Micro** designs are maintained side by side. v2.3 retains the larger, label-customizable body; v3.1 is the compact spine-down edition with no name engraving.
+The **v2.3 Standard**, **v3.1 Micro**, and **v3.2 Micro Labelled** designs are maintained side by side. v2.3 retains the larger body and browser name customizer; v3.1 is the compact, physically verified spine-down design without engraving; v3.2 adds a recessed default name label, which is CAD-checked but not yet physically printed.
 
 | Edition | Model envelope | Print orientation | Guide bore / exit | Name label | Test status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **v2.3 Standard** | `18 × 20 × 28 mm` | Entry funnel down | `2.35 mm` / `0.90 mm` | Customizable | `2.35 mm` bore build untested physically |
 | **v3.1 Micro** | `11.5 × 12 × 26 mm` | Spine-down; print box `26 × 12 × 11.5 mm` | `2.55 mm` / `1.10 mm` | Disabled | `single`, `bite=0.10`, round bore, PLA, A1 Mini, `0.08 mm` physically verified |
+| **v3.2 Micro Labelled** | `11.5 × 12 × 26 mm` | Spine-down by default | `2.55 mm` / `1.10 mm` | Recessed; default `Shivansh` on `-Y` side | CAD/mesh checked; labelled print not yet physically tested |
 
-Use the [v3.1 Micro printing and assembly guide](PRINTING_V3_1_MICRO.md) for the verified profile and setup. Its default direct-download STL is [`lead_sharpener_2mm_v3.1_micro_single_spine_down.stl`](stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_spine_down.stl); the full six-configuration web models are under `docs/models/v3_micro/`.
+Use the [v3.1 Micro printing and assembly guide](PRINTING_V3_1_MICRO.md) for the verified unlabelled profile and setup. Its default direct-download STL is [`lead_sharpener_2mm_v3.1_micro_single_spine_down.stl`](stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_spine_down.stl); the full six-configuration web models are under `docs/models/v3_micro/`. The v3.2 labelled default is [`lead_sharpener_v3.2_default_spine_down.stl`](stl/v3_micro/lead_sharpener_v3.2_default_spine_down.stl), with editable [OpenSCAD source](lead_sharpener_v3.2.scad).
 
-Only the Micro `single` / `bite=0.10` / round / `2.55 mm` configuration is physically verified. Double-bevel, `bite=0.05` / `0.15`, both fallback STLs, v2.3 Standard's `2.35 mm` bore, PETG, and other blade batches are CAD/mesh checked only or untested physically. The Micro's minimum pilot-rim backing wall is `2.018 mm` (`single`, `bite=0.10`) and decreases by `0.60 mm` if engraved; Micro name engraving is therefore intentionally unavailable.
+Only the v3.1 Micro `single` / `bite=0.10` / round / `2.55 mm` configuration without engraving is physically verified. The v3.2 label and all double-bevel, `bite=0.05` / `0.15`, fallback, v2.3 Standard `2.35 mm` bore, PETG, and other blade-batch options are not physically verified.
+
+### v3.2 Micro Labelled
+
+The v3.2 source restores a recessed label over the v3.1 Micro body. Defaults are `label_text="Shivansh"`, `label_face="side"` (`-Y`), `label_depth=0.5 mm`, `label_size=4.0`, and automatic size reduction to a `22 mm` text run. Set `label_text=""` to disable engraving; the resulting blank surface geometry matches the v3.1 single / `bite=0.10` model (`2537.194 mm³`). `label_face` also supports `back`, `spine`, and `none`; see the SCAD source for width-fit controls and caveats.
+
+OpenSCAD 2021.01 `--hardwarnings` renders and mesh checks passed for the default labelled model and all six label-face/orientation combinations. At `1.4 mm` cutter depth, tested label cutters did not intersect the cone, blade-seat/slot, or screw pilot. These are CAD checks only: the labelled v3.2 print has not been physically tested. The supplied archive's STL is ASCII; the repository download is a binary STL rendered from its SCAD source.
 
 ## Live Name Customizer (GitHub Pages)
 Customize the engraved or raised name, bevel type, and radial bite directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
@@ -65,6 +72,11 @@ Render the v3.1 Micro variants separately:
 ```
 
 The renderer uses OpenSCAD `--hardwarnings` for all six customizer models and four direct-download STLs. The existing `3mf/lead_sharpener_2mm_v2.2_A1Mini.3mf` is still built from v2.2; re-slice a fresh v3.1 Micro `.3mf` in Bambu Studio before printing the Micro edition.
+
+Render the v3.2 default labelled STL as a binary mesh:
+```bash
+openscad --hardwarnings --export-format binstl -o stl/v3_micro/lead_sharpener_v3.2_default_spine_down.stl lead_sharpener_v3.2.scad
+```
 
 ## Recommended Print Settings (PLA / 0.4 mm Nozzle)
 - **Orientation:** Flat on `Z = 0` (lead entry funnel down, bore vertical)
