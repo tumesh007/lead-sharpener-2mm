@@ -28,11 +28,15 @@ const FACE_BOUNDS = {
 };
 
 function isMicroVariant(variant = state.variant) {
-  return variant === 'micro' || variant === 'micro_labelled';
+  return variant === 'micro' || variant === 'micro_labelled' || variant === 'micro_v33';
+}
+
+function isMicroEngraved(variant = state.variant) {
+  return variant === 'micro_labelled' || variant === 'micro_v33';
 }
 
 function isLabelEnabled(variant = state.variant) {
-  return variant === 'standard' || variant === 'micro_labelled';
+  return variant === 'standard' || isMicroEngraved(variant);
 }
 
 const CONE_HALF_ANGLE_RAD = (10.0 * Math.PI) / 180.0;
@@ -48,8 +52,9 @@ function computeBlankMinScrewWall(bevel, bite) {
   const micro = isMicroVariant();
   const guideBoreD = micro ? 2.55 : 2.35;
   const rearBoundary = micro ? Math.abs(MICRO_X_MIN) : BODY_X / 2;
+  const holeFromEnd = state.variant === 'micro_v33' ? 11.60 : 11.25;
   const x0 = guideBoreD / 2 - drop;
-  const pxCenter = x0 - 5.2 * Math.cos(CONE_HALF_ANGLE_RAD) - (11.25 - 0.3) * Math.sin(CONE_HALF_ANGLE_RAD);
+  const pxCenter = x0 - 5.2 * Math.cos(CONE_HALF_ANGLE_RAD) - (holeFromEnd - 0.3) * Math.sin(CONE_HALF_ANGLE_RAD);
   const pxMin = pxCenter - (1.55 / 2) * Math.sin(CONE_HALF_ANGLE_RAD);
   return rearBoundary + pxMin;
 }
@@ -67,7 +72,7 @@ const FONT_DEFS = {
 };
 
 const state = {
-  variant: 'micro_labelled',
+  variant: 'micro_v33',
   text: 'Shivansh',
   bevel: 'single',
   bite: '0.10',
@@ -481,15 +486,16 @@ async function ensureFont(key) {
 
 function baseKey(variant, bevel, biteStr) {
   const config = `${bevel}_bite${biteStr.replace('.', '')}`;
+  if (variant === 'micro_v33') return `micro_v33_${config}`;
   return isMicroVariant(variant) ? `micro_${config}` : config;
 }
 
 async function ensureBaseManifold(variant, bevel, biteStr) {
   const key = baseKey(variant, bevel, biteStr);
   if (baseManifolds[key]) return baseManifolds[key];
-  const url = isMicroVariant(variant)
-    ? `./models/v3_micro/${key}.stl`
-    : `./models/base_${key}.stl`;
+  let url = `./models/base_${key}.stl`;
+  if (variant === 'micro_v33') url = `./models/v3_3/${key}.stl`;
+  else if (isMicroVariant(variant)) url = `./models/v3_micro/${key}.stl`;
   const buf = await fetch(url).then((r) => {
     if (!r.ok) throw new Error(`Failed to load ${url}`);
     return r.arrayBuffer();
@@ -514,14 +520,14 @@ function updateWallReadout() {
   const textActive = isLabelEnabled() && state.text.trim().length > 0;
   const spineCut = textActive && usesSpine && state.style === 'engrave' ? state.depth : 0;
   const minWall = baseWall - spineCut;
-  const microLabelWall = state.variant === 'micro_labelled' && textActive
+  const microLabelWall = isMicroEngraved() && textActive
     ? getMicroLabelBackingWall() - state.depth
     : null;
   const warn = (state.variant === 'standard' && (baseWall < 2.50 || minWall < 1.85))
     || (microLabelWall !== null && microLabelWall < 0.80);
   el.wallStatus.className = `status-box ${warn ? 'warn' : 'ok'}`;
   const wallPrecision = micro ? 3 : 2;
-  if (state.variant === 'micro_labelled' && textActive) {
+  if (isMicroEngraved() && textActive) {
     el.wallStatus.innerHTML = `Min pilot rim wall: <strong>${minWall.toFixed(wallPrecision)} mm</strong> · label wall: <strong>${microLabelWall.toFixed(2)} mm</strong>`;
   } else {
     el.wallStatus.innerHTML = `Min ${micro ? 'pilot rim' : 'screw'} wall: <strong>${minWall.toFixed(wallPrecision)} mm</strong>${usesSpine && textActive && state.style === 'engrave' ? ` (−${state.depth.toFixed(2)} engrave)` : ' (blank)'}`;
@@ -556,7 +562,9 @@ function updateFaceButtonsForVariant() {
 
 function updateVariantControls() {
   const micro = isMicroVariant();
+  const microV33 = state.variant === 'micro_v33';
   const microLabelled = state.variant === 'micro_labelled';
+  const microEngraved = isMicroEngraved();
   const labelsOn = isLabelEnabled();
 
   el.labelControls.hidden = !labelsOn;
@@ -564,8 +572,8 @@ function updateVariantControls() {
     control.disabled = !labelsOn || (control === el.sizeRange && state.autoFit);
   });
 
-  if (microLabelled) {
-    // v3.2.scad supports recessed engraving along the horizontal 26 mm body only.
+  if (microEngraved) {
+    // v3.2/v3.3 SCAD support recessed engraving along the horizontal 26 mm body only.
     el.styleSeg.querySelector('button[data-val="emboss"]').disabled = true;
     el.orientSeg.querySelector('button[data-val="vertical_up"]').disabled = true;
     el.orientSeg.querySelector('button[data-val="vertical_down"]').disabled = true;
@@ -578,13 +586,23 @@ function updateVariantControls() {
   document.getElementById('standardSpecs').hidden = micro;
   el.microDetails.hidden = !micro;
 
-  if (microLabelled) {
+  if (microV33) {
+    el.editionBadge.textContent = 'v3.3 Micro · CAD/mesh checked';
+    el.microSpecs.innerHTML = '<strong>v3.3 Micro specifications:</strong><br />'
+      + 'Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />'
+      + '<code>guide_bore_d = 2.55 mm</code> · Exit channel: 1.10 mm<br />'
+      + 'Screw hole: <code>hole_from_end = 11.60 mm</code> (+0.35 mm) · Counterbore: <code>2.2 × 0.5 mm</code><br />'
+      + 'Recessed label band: 22.0 × 7.5 mm flat on Side (-Y) / Back (+Y)<br />'
+      + '~2.5 g PLA · 0.08 mm layer · 0% supports · 3 mm brim';
+    el.microLabelNote.className = 'note';
+    el.microLabelNote.textContent = 'Check your v3.2 print first: the screw must touch the blade-hole edge nearest the entry funnel (if nearest the dust exit, set hole_from_end = 10.90). Print screw_test_coupon.stl (1/2/3 dots = 2.1/2.2/2.3 mm) first; rear wall behind pilot is 1.96 mm (single, bite=0.10).';
+  } else if (microLabelled) {
     el.editionBadge.textContent = 'v3.2 Micro Labelled · CAD/mesh checked';
     el.microSpecs.innerHTML = '<strong>v3.2 Micro Labelled specifications:</strong><br />'
       + 'Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />'
       + '<code>guide_bore_d = 2.55 mm</code> · Exit channel: 1.10 mm<br />'
       + 'Recessed label band: 22.0 × 7.5 mm flat on Side (-Y) / Back (+Y)<br />'
-      + '~2.9 g PLA (estimate) · 0.08 mm layer · 0% supports · 3 mm brim';
+      + '~2.5 g PLA · 0.08 mm layer · 0% supports · 3 mm brim';
     el.microLabelNote.className = 'note';
     el.microLabelNote.textContent = 'Engraving cuts into Side (-Y) / Back (+Y), keeping the -X bed spine flat and preserving the 2.018 mm M2 pilot rim wall (1.00 mm wall behind -Y / 1.10 mm behind +Y at 0.50 mm depth).';
   } else if (micro) {
@@ -592,16 +610,20 @@ function updateVariantControls() {
     el.microSpecs.innerHTML = '<strong>v3.1 Micro specifications:</strong><br />'
       + 'Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />'
       + '<code>guide_bore_d = 2.55 mm</code> · Exit channel: 1.10 mm<br />'
-      + '~2.9 g PLA (estimate) · 0.08 mm layer · 0% supports · 3 mm brim';
+      + '~2.5 g PLA · 0.08 mm layer · 0% supports · 3 mm brim';
     el.microLabelNote.className = 'note warn';
-    el.microLabelNote.textContent = 'Name engraving is disabled on v3.1 Micro (unlabelled verified print). Switch to v3.2 Micro Labelled above for custom recessed Side (-Y) / Back (+Y) text.';
+    el.microLabelNote.textContent = 'Name engraving is disabled on v3.1 Micro (unlabelled verified print). Switch to v3.3 Micro or v3.2 Micro Labelled above for custom recessed Side (-Y) / Back (+Y) text.';
   } else {
     el.editionBadge.textContent = 'v2.3 Standard · CAD-checked mesh';
   }
 
   const verifiedBase = state.bevel === 'single' && state.bite === '0.10';
   el.verificationBadge.className = `note ${verifiedBase ? 'verified' : 'warn'}`;
-  if (microLabelled) {
+  if (microV33) {
+    el.verificationBadge.textContent = verifiedBase
+      ? 'Base v3.1 geometry physically verified (A1 Mini, PLA, 0.08 mm). v3.3 screw centering (+0.35 mm), 2.2 × 0.5 mm counterbore, and label: CAD/mesh checked (unprinted).'
+      : 'Untested — CAD/mesh check only';
+  } else if (microLabelled) {
     el.verificationBadge.textContent = verifiedBase
       ? 'Base v3.1 geometry physically verified (A1 Mini, PLA, 0.08 mm — sharpens 2.0 mm lead to ~0.3 mm). v3.2 recessed label: CAD/mesh checked (labelled print untested).'
       : 'Untested — CAD/mesh check only';
@@ -704,13 +726,13 @@ async function rebuild() {
     if (fitWarn) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = fitWarn;
-    } else if (state.variant === 'micro_labelled' && cleanText.length > 0 && getMicroLabelBackingWall() - state.depth < 0.80) {
+    } else if (isMicroEngraved() && cleanText.length > 0 && getMicroLabelBackingWall() - state.depth < 0.80) {
       const backing = getMicroLabelBackingWall();
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = `Thin wall behind label (${(backing - state.depth).toFixed(2)} mm left on ${state.face === 'back' ? 'Back (+Y)' : 'Side (-Y)'}). Prefer depth ≤ 0.50 mm (recommended default).`;
-    } else if (state.variant === 'micro_labelled' && state.face === 'both') {
+    } else if (isMicroEngraved() && state.face === 'both') {
       el.fitNote.className = 'note';
-      el.fitNote.textContent = 'STL includes engraved text on both Side (-Y) and Back (+Y). Note: downloadable v3.2 .scad supports one face at a time and defaults to "side".';
+      el.fitNote.textContent = `STL includes engraved text on both Side (-Y) and Back (+Y). Note: downloadable ${state.variant === 'micro_v33' ? 'v3.3' : 'v3.2'} .scad supports one face at a time and defaults to "side".`;
     } else if (state.variant === 'standard' && (blankWall < 2.50 || (state.face !== 'side' && state.style === 'engrave' && blankWall - state.depth < 1.85))) {
       el.fitNote.className = 'note warn';
       el.fitNote.textContent = `Thin rear wall behind M2 screw pilot: ${blankWall.toFixed(2)} mm blank / ${(blankWall - (state.face !== 'side' && state.style === 'engrave' ? state.depth : 0)).toFixed(2)} mm with text. Prefer bite ≤ 0.10 mm, Side (-Y), or Raised.`;
@@ -752,7 +774,7 @@ function wireSegmented(id, key) {
 
 el.variant.addEventListener('change', () => {
   state.variant = el.variant.value;
-  if (state.variant === 'micro_labelled') {
+  if (isMicroEngraved()) {
     state.style = 'engrave';
     state.orientation = 'horizontal';
     if (state.face === 'spine') state.face = 'side';
@@ -765,7 +787,7 @@ el.variant.addEventListener('change', () => {
     el.depthRange.value = '0.6';
   }
   updateVariantControls();
-  if (state.variant === 'micro_labelled') {
+  if (isMicroEngraved()) {
     setCameraView(state.face === 'back' ? 'back' : 'side');
   } else if (state.variant === 'micro') {
     setCameraView('iso');
@@ -788,7 +810,7 @@ el.text.addEventListener('input', () => {
 });
 
 el.resetBtn.addEventListener('click', () => {
-  const defaultDepth = state.variant === 'micro_labelled' ? 0.5 : 0.6;
+  const defaultDepth = isMicroEngraved() ? 0.5 : 0.6;
   state.text = 'Shivansh';
   state.autoFit = true;
   state.depth = defaultDepth;
@@ -846,9 +868,10 @@ el.downloadStlBtn.addEventListener('click', () => {
   if (!currentManifold) return;
   const buf = manifoldToBinaryStl(currentManifold);
   let name;
-  if (state.variant === 'micro_labelled') {
+  if (isMicroEngraved()) {
+    const ver = state.variant === 'micro_v33' ? 'v3.3' : 'v3.2';
     const faceTag = state.face === 'both' ? 'side_back' : state.face;
-    name = `lead_sharpener_2mm_v3.2_micro_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${faceTag}_spine_down.stl`;
+    name = `lead_sharpener_2mm_${ver}_micro_${slugify(state.text)}_${state.bevel}_bite${state.bite.replace('.', '')}_${faceTag}_spine_down.stl`;
   } else if (state.variant === 'micro') {
     name = `lead_sharpener_2mm_v3.1_micro_${state.bevel}_bite${state.bite.replace('.', '')}_spine_down.stl`;
   } else {
@@ -859,7 +882,8 @@ el.downloadStlBtn.addEventListener('click', () => {
 
 el.downloadScadBtn.addEventListener('click', async () => {
   let sourcePath = './lead_sharpener_v2_vertical.scad';
-  if (state.variant === 'micro_labelled') sourcePath = './lead_sharpener_v3.2.scad';
+  if (state.variant === 'micro_v33') sourcePath = './lead_sharpener_v3.3.scad';
+  else if (state.variant === 'micro_labelled') sourcePath = './lead_sharpener_v3.2.scad';
   else if (state.variant === 'micro') sourcePath = './lead_sharpener_v3_micro.scad';
 
   const resp = await fetch(sourcePath);
@@ -877,7 +901,8 @@ el.downloadScadBtn.addEventListener('click', async () => {
   const fontScad = FONT_DEFS[state.fontKey].scad;
   const scadSize = state.size / 1.36; // Convert OpenType em-size to OpenSCAD text() size
 
-  if (state.variant === 'micro_labelled') {
+  if (isMicroEngraved()) {
+    const ver = state.variant === 'micro_v33' ? 'v3.3' : 'v3.2';
     const faceForScad = state.face === 'back' ? 'back' : 'side';
     const isAllCaps = state.text.trim().length > 0 && state.text.trim() === state.text.trim().toUpperCase() && /[A-Z]/.test(state.text);
     scad = scad
@@ -889,7 +914,7 @@ el.downloadScadBtn.addEventListener('click', async () => {
       .replace(/label_depth\s*=\s*[0-9.]+;/, `label_depth       = ${state.depth.toFixed(2)};`)
       .replace(/label_face\s*=\s*"[^"]*";/, `label_face        = "${faceForScad}";`)
       .replace(/label_width_k\s*=\s*[0-9.]+;/, `label_width_k     = ${isAllCaps ? '0.95' : '0.80'};`);
-    triggerDownload(new Blob([scad], { type: 'text/plain;charset=utf-8' }), `lead_sharpener_v3.2_${slugify(state.text)}.scad`);
+    triggerDownload(new Blob([scad], { type: 'text/plain;charset=utf-8' }), `lead_sharpener_${ver}_${slugify(state.text)}.scad`);
     return;
   }
 

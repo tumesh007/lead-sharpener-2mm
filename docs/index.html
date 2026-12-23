@@ -18,7 +18,7 @@
     <header>
       <div class="brand">
         <h1>2.0 mm Lead Sharpener Customizer</h1>
-        <span class="badge" id="editionBadge">v3.2 Micro Labelled · CAD/mesh checked</span>
+        <span class="badge" id="editionBadge">v3.3 Micro · CAD/mesh checked</span>
       </div>
       <div class="header-links">
         <a href="https://github.com/tumesh007/lead-sharpener-2mm" target="_blank" rel="noopener">GitHub Repo</a>
@@ -45,7 +45,8 @@
       <div class="field">
         <label for="variantSelect">Body Variant</label>
         <select id="variantSelect">
-          <option value="micro_labelled" selected>v3.2 Micro Labelled (11.5×12×26 mm — Spine-Down, Engraved)</option>
+          <option value="micro_v33" selected>v3.3 Micro (Centered Screw + Counterbore, Engraved)</option>
+          <option value="micro_labelled">v3.2 Micro Labelled (11.5×12×26 mm — Spine-Down, Engraved)</option>
           <option value="micro">v3.1 Micro (11.5×12×26 mm — Unlabelled, Verified)</option>
           <option value="standard">v2.3 Standard (18×20×28 mm — Labelled)</option>
         </select>
@@ -55,22 +56,29 @@
       <div id="microDetails">
         <div class="note" id="verificationBadge"></div>
         <div class="specs" id="microSpecs">
-          <strong>v3.2 Micro Labelled specifications:</strong><br />
+          <strong>v3.3 Micro specifications:</strong><br />
           Print box: 26.0 × 12.0 × 11.5 mm (spine-down)<br />
           <code>guide_bore_d = 2.55 mm</code> · Exit channel: 1.10 mm<br />
+          Screw hole: <code>hole_from_end = 11.60 mm</code> (+0.35 mm) · Counterbore: <code>2.2 × 0.5 mm</code><br />
           Recessed label band: 22.0 × 7.5 mm flat on Side (-Y) / Back (+Y)<br />
-          ~2.9 g PLA (estimate) · 0.08 mm layer · 0% supports · 3 mm brim
+          ~2.5 g PLA · 0.08 mm layer · 0% supports · 3 mm brim
         </div>
         <div class="note fallback-links">
-          Direct downloads:
-          <a href="./models/v3_micro/lead_sharpener_v3.2_default_spine_down.stl" download>v3.2 Shivansh STL</a>
-          · <a href="./lead_sharpener_v3.2.scad" download>v3.2 SCAD</a>
-          · <a href="./preview/blueprint_v3.2_cota3d.png" target="_blank" rel="noopener">Blueprint (PNG)</a>
+          v3.3 downloads:
+          <a href="./models/v3_3/lead_sharpener_v3.3_default_spine_down.stl" download>v3.3 Shivansh STL</a>
+          · <a href="./lead_sharpener_v3.3.scad" download>v3.3 SCAD</a>
+          · <a href="./preview/blueprint_v3.3_cota3d.png" target="_blank" rel="noopener">v3.3 Blueprint</a>
           <br />
-          Untested v3.1 fallbacks:
-          <a href="./models/v3_micro/lead_sharpener_2mm_v3.1_micro_single_teardrop_2.35.stl" download>teardrop_2.35 STL</a>
-          ·
-          <a href="./models/v3_micro/lead_sharpener_2mm_v3.1_micro_single_vertical_2.35.stl" download>vertical_2.35 STL</a>
+          Screw test coupon (2.1 / 2.2 / 2.3 mm):
+          <a href="./models/v3_3/screw_test_coupon.stl" download>coupon STL</a>
+          · <a href="./screw_test_coupon.scad" download>coupon SCAD</a>
+          <br />
+          v3.2 / v3.1 downloads:
+          <a href="./models/v3_micro/lead_sharpener_v3.2_default_spine_down.stl" download>v3.2 STL</a>
+          · <a href="./lead_sharpener_v3.2.scad" download>v3.2 SCAD</a>
+          · <a href="./preview/blueprint_v3.2_cota3d.png" target="_blank" rel="noopener">v3.2 Blueprint</a>
+          · <a href="./models/v3_micro/lead_sharpener_2mm_v3.1_micro_single_teardrop_2.35.stl" download>teardrop_2.35</a>
+          · <a href="./models/v3_micro/lead_sharpener_2mm_v3.1_micro_single_vertical_2.35.stl" download>vertical_2.35</a>
         </div>
         <div class="note" id="microLabelNote"></div>
       </div>

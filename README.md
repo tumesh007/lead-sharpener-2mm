@@ -4,17 +4,31 @@ Parametric OpenSCAD design + **browser-based STL name customizer** custom-fitted
 
 ## Parallel Editions
 
-The **v2.3 Standard**, **v3.1 Micro**, and **v3.2 Micro Labelled** designs are maintained side by side. v2.3 retains the larger body and browser name customizer; v3.1 is the compact, physically verified spine-down design without engraving; v3.2 adds a recessed default name label, which is CAD-checked but not yet physically printed.
+The **v3.3 Micro** (latest), **v3.2 Micro Labelled**, **v3.1 Micro**, and **v2.3 Standard** designs are maintained side by side. v3.1 is the physically verified unlabelled spine-down design; v3.2 adds a recessed default name label; v3.3 centers the M2 screw hole (`+0.35 mm`) and adds a `2.2 × 0.5 mm` lead-in counterbore plus a screw test coupon; v2.3 retains the larger body.
 
-| Edition | Model envelope | Print orientation | Guide bore / exit | Name label | Test status |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **v2.3 Standard** | `18 × 20 × 28 mm` | Entry funnel down | `2.35 mm` / `0.90 mm` | Customizable | `2.35 mm` bore build untested physically |
-| **v3.1 Micro** | `11.5 × 12 × 26 mm` | Spine-down; print box `26 × 12 × 11.5 mm` | `2.55 mm` / `1.10 mm` | Disabled | `single`, `bite=0.10`, round bore, PLA, A1 Mini, `0.08 mm` physically verified |
-| **v3.2 Micro Labelled** | `11.5 × 12 × 26 mm` | Spine-down by default | `2.55 mm` / `1.10 mm` | Recessed; default `Shivansh` on `-Y` side | CAD/mesh checked; labelled print not yet physically tested |
+| Edition | Model envelope | Print orientation | Guide bore / exit | Screw hole / counterbore | Name label | Test status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **v3.3 Micro** | `11.5 × 12 × 26 mm` | Spine-down by default | `2.55 mm` / `1.10 mm` | `11.60 mm` / `2.2 × 0.5 mm` | Recessed; default `Shivansh` on `-Y` side | CAD/mesh checked; not yet physically printed |
+| **v3.2 Micro Labelled** | `11.5 × 12 × 26 mm` | Spine-down by default | `2.55 mm` / `1.10 mm` | `11.25 mm` / none | Recessed; default `Shivansh` on `-Y` side | CAD/mesh checked; labelled print not yet physically tested |
+| **v3.1 Micro** | `11.5 × 12 × 26 mm` | Spine-down; print box `26 × 12 × 11.5 mm` | `2.55 mm` / `1.10 mm` | `11.25 mm` / none | Disabled | `single`, `bite=0.10`, round bore, PLA, A1 Mini, `0.08 mm` physically verified |
+| **v2.3 Standard** | `18 × 20 × 28 mm` | Entry funnel down | `2.35 mm` / `0.90 mm` | `11.25 mm` / none | Customizable | `2.35 mm` bore build untested physically |
 
-Use the [v3.1 Micro printing and assembly guide](PRINTING_V3_1_MICRO.md) for the verified unlabelled profile and setup. Its default direct-download STL is [`lead_sharpener_2mm_v3.1_micro_single_spine_down.stl`](stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_spine_down.stl); the full six-configuration web models are under `docs/models/v3_micro/`. The v3.2 labelled default is [`lead_sharpener_v3.2_default_spine_down.stl`](stl/v3_micro/lead_sharpener_v3.2_default_spine_down.stl), with editable [OpenSCAD source](lead_sharpener_v3.2.scad).
+Use the [v3.1 Micro printing and assembly guide](PRINTING_V3_1_MICRO.md) for the verified unlabelled profile and setup. Its default direct-download STL is [`lead_sharpener_2mm_v3.1_micro_single_spine_down.stl`](stl/v3_micro/lead_sharpener_2mm_v3.1_micro_single_spine_down.stl); the full six-configuration web models are under `docs/models/v3_micro/` (v3.1/v3.2) and `docs/models/v3_3/` (v3.3). The v3.3 default is [`lead_sharpener_v3.3_default_spine_down.stl`](stl/v3_micro/lead_sharpener_v3.3_default_spine_down.stl) with editable [OpenSCAD source](lead_sharpener_v3.3.scad) and [`screw_test_coupon.stl`](stl/v3_micro/screw_test_coupon.stl).
 
-Only the v3.1 Micro `single` / `bite=0.10` / round / `2.55 mm` configuration without engraving is physically verified. The v3.2 label and all double-bevel, `bite=0.05` / `0.15`, fallback, v2.3 Standard `2.35 mm` bore, PETG, and other blade-batch options are not physically verified.
+Only the v3.1 Micro `single` / `bite=0.10` / round / `2.55 mm` configuration without engraving is physically verified. v3.3, the v3.2 label, all double-bevel, `bite=0.05` / `0.15`, fallback, v2.3 Standard `2.35 mm` bore, PETG, and other blade-batch options are not physically verified.
+
+### v3.3 Micro
+
+- **Centered M2 screw hole (`hole_from_end = 11.60 mm`):** Moved `+0.35 mm` toward the dust-exit end from `11.25 mm` to center in the `2.7 mm` blade hole.
+- **Lead-in counterbore (`screw_lead_d = 2.2 mm`, `screw_lead_h = 0.5 mm`):** Seats the screw upright by hand and keeps its burr below the blade seat (leaves `~4.1 mm` thread engagement).
+- **Check v3.2 before printing:** On your v3.2 print, the screw must touch the blade-hole edge nearest the pencil entry funnel. If it touches the edge nearest the dust exit instead, set `hole_from_end = 10.90`.
+- **Print the coupon first:** [`screw_test_coupon.stl`](stl/v3_micro/screw_test_coupon.stl) ([source](screw_test_coupon.scad)) — `1 / 2 / 3` dots = `2.1 / 2.2 / 2.3 mm` counterbore. Pick the size where the screw drops in upright and drives without lifting plastic, then set `screw_lead_d`.
+- **CAD/mesh verification (`./render_v3_3.sh`, OpenSCAD 2021.01 `--hardwarnings`):** All 6 blank base STLs, default labelled STL (`2521.498 mm³`), and `screw_test_coupon.stl` (`936.914 mm³`) are watertight binary STLs with 1 connected component and 0 non-manifold edges. `(pilot + counterbore) ∩ channel = 0.000 mm³` across all 6 configs; minimum rear wall behind the tilted pilot rim is **`1.957 mm`** on `single` / `bite=0.10` (`1.603–2.007 mm` across all 6 configs).
+
+#### Technical Blueprint (`v3.3 Micro`, 1:1 True Scale on A4)
+Generated with [Cota3D](https://mbmr3dworks.github.io/Cota3D/) from `lead_sharpener_v3.3_default_spine_down.stl` (`26.0 × 12.0 × 11.5 mm` spine-down print envelope, 300 DPI):
+
+![Technical Blueprint — 2.0 mm Lead Sharpener v3.3 Micro (Cota3D)](preview/blueprint_v3.3_cota3d.png)
 
 ### v3.2 Micro Labelled
 
@@ -28,7 +42,7 @@ Generated with [Cota3D](https://mbmr3dworks.github.io/Cota3D/) from `lead_sharpe
 ![Technical Blueprint — 2.0 mm Lead Sharpener v3.2 Micro (Cota3D)](preview/blueprint_v3.2_cota3d.png)
 
 ## Live Name Customizer (GitHub Pages)
-Customize the **v3.2 Micro Labelled** (default), **v3.1 Micro**, or **v2.3 Standard** directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
+Customize the **v3.3 Micro** (default), **v3.2 Micro Labelled**, **v3.1 Micro**, or **v2.3 Standard** directly in your browser (100% local WASM via `manifold-3d` + `opentype.js` + `three.js` — no backend, instant watertight binary STL & `.scad` export):
 
 **https://tumesh007.github.io/lead-sharpener-2mm/**
 
@@ -77,6 +91,11 @@ Render the v3.1 Micro variants separately:
 ```
 
 The renderer uses OpenSCAD `--hardwarnings` for all six customizer models and four direct-download STLs. The existing `3mf/lead_sharpener_2mm_v2.2_A1Mini.3mf` is still built from v2.2; re-slice a fresh v3.1 Micro `.3mf` in Bambu Studio before printing the Micro edition.
+
+Render the v3.3 Micro STLs and screw test coupon:
+```bash
+./render_v3_3.sh
+```
 
 Render the v3.2 default labelled STL as a binary mesh:
 ```bash
